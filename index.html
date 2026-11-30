@@ -1,0 +1,1098 @@
+<!DOCTYPE html>
+<html lang="is">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111216">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="Minnisbankinn">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+<title>Minnisbankinn</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: rólegt og hraðvirkt verkfæri, minnisblokk sem er alltaf við höndina
+   IDEA: gul minnismiðablokk efst, miðarnir raðaðir á borðið fyrir neðan
+   PICTURE: skráningarreiturinn sjálfur, stór í svarta bandinu; miðarnir undir
+   COLOUR and TYPE: hvítt / næturgrátt, svart band, blá áhersla; Manrope
+   LAYOUT: band með skráningu og leit, flipar, dálkaðir miðar, blað opnast yfir */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#131417);--ink:light-dark(#16171b,#ececef);--muted:light-dark(#5b5e66,#a2a5ae);
+--line:light-dark(#e3e3e8,#2a2c33);--card:light-dark(#ffffff,#1b1c21);
+--band:light-dark(#111216,#050506);--bandInk:#f4f4f6;--field:#1f2026;
+--accent:light-dark(#1d4ed8,#8fb0ff);--accentInk:light-dark(#fff,#0d1530);--danger:light-dark(#b42318,#ff8b80);
+--c-red:light-dark(#fde2df,#47231f);--c-orange:light-dark(#fde7cb,#463117);--c-yellow:light-dark(#fff3b0,#433b14);
+--c-green:light-dark(#dcf1dc,#1e3a24);--c-blue:light-dark(#dbe7fd,#1c2b48);--c-purple:light-dark(#ece0fb,#322548);--c-gray:light-dark(#eceef1,#2b2e34)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.5 Manrope,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:1240px;margin:0 auto;padding-inline:max(4vw,16px)}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.top{background:var(--band);color:var(--bandInk);padding:calc(18px + env(safe-area-inset-top)) 0 20px;color-scheme:dark;border-bottom:1px solid var(--line)}
+.top ::placeholder{color:#ffffff80}
+.row1{display:flex;align-items:center;gap:12px;flex-wrap:wrap;justify-content:space-between}
+h1{font-size:clamp(26px,4vw,38px);line-height:1.05;margin:0;font-weight:800;letter-spacing:-.02em}
+.pill{font-size:11px;font-weight:600;padding:5px 12px;border-radius:99px;background:#ffffff1a;white-space:nowrap}
+.pill::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:7px;vertical-align:1px;background:currentColor}
+.pill.ok::before{background:#16a34a}.pill.wait::before{background:#d97706}.pill.off::before{background:#9ca3af}
+.qa{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,220px) auto;gap:10px;margin-top:18px}
+.qa input,.qa select{height:46px;border-radius:12px;border:1.5px solid #ffffff22;background:var(--field);padding:0 16px;font-size:16px}
+.qa input:focus,.qa select:focus,input:focus-visible,textarea:focus-visible,button:focus-visible,.card:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.qa select{font-size:14px}
+.qwrap{position:relative}.qwrap input{width:100%;padding-right:50px}
+.qicons{position:absolute;right:4px;top:4px;display:flex;gap:4px}
+.mic{width:38px;height:38px;border-radius:10px;border:0;background:#ffffff1a;color:inherit;cursor:pointer;display:grid;place-items:center}
+.mic[hidden]{display:none}.ibl .imic.on,.ibl .imic.on:hover{background:#dc2626;color:#fff;animation:pulse 1.4s ease-in-out infinite}.mic.on{background:#dc2626;color:#fff;animation:pulse 1.4s ease-in-out infinite}
+@keyframes pulse{50%{box-shadow:0 0 0 7px #dc262633}}
+.ibox{max-width:760px}
+.ibox .lead{color:var(--muted);margin:0 0 14px}
+.ibl{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.ibl li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,190px) 44px;gap:8px;align-items:center;padding:8px 8px 8px 14px;border-top:1px solid var(--line)}
+.ibl li:first-child{border-top:0}
+.ibl .ib{padding:4px 0}
+.ibl .ib:focus{outline:none}
+.ibl small{display:block;color:var(--muted);font-size:11px}
+.thumb{display:block;padding:0;border:0;background:none;cursor:zoom-in;margin:4px 0 6px;max-width:100%}
+.thumb img{display:block;max-height:180px;max-width:100%;border-radius:10px;border:1px solid var(--line)}
+.thumb.ph{cursor:default;font-size:11px;color:var(--muted);padding:18px 14px;border:1px dashed var(--line);border-radius:10px}
+.cimg{display:block;width:100%;max-height:240px;object-fit:cover;object-position:top;border-radius:9px;margin-bottom:8px}
+.edimg{display:block;max-width:100%;border-radius:10px;margin:6px 0 10px;border:1px solid var(--line);cursor:zoom-in}
+.ocr{font-size:12px;padding:4px 0;min-height:32px}
+.imgview{padding:10px;overflow:auto;flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
+.imgview img{display:block;max-width:100%;max-height:calc(100vh - 140px);max-height:calc(100dvh - 140px);width:auto;height:auto;object-fit:contain;border-radius:8px;cursor:zoom-in}
+.imgview.full{align-items:flex-start}.imgview.full img{max-height:none;cursor:zoom-out}
+.imghint{margin:0;padding:0 14px 12px;font-size:11px;color:var(--muted);text-align:center}
+@media(hover:none){.tip{display:none}}
+.drop{outline:4px dashed var(--accent);outline-offset:-10px}
+.ibl select{height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 8px;font-size:14px}
+.row2{display:flex;gap:10px;margin-top:8px;flex-wrap:wrap}
+.row2 input{flex:1 1 220px;height:38px;border-radius:12px;border:0;background:#ffffff14;padding:0 14px;font-size:14px}
+.btn{height:44px;padding:0 18px;border-radius:12px;border:0;font-weight:700;cursor:pointer;white-space:nowrap}
+.qa .btn{height:46px;border-radius:12px;padding:0 22px;font-size:15px}
+.primary{background:var(--accent);color:var(--accentInk)}
+.ghost{background:light-dark(#16171b12,#ffffff14);color:inherit}
+.top .ghost{background:#ffffff1a}
+.tabs{display:flex;gap:4px;margin-top:18px;border-bottom:1px solid var(--line);overflow-x:auto}
+.tabs button{background:none;border:0;padding:12px 14px;font-weight:700;color:var(--muted);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap;min-height:44px}
+.tabs button[aria-selected=true]{color:var(--ink);border-color:var(--accent)}
+.tabs small{font-weight:600;color:var(--muted);margin-left:4px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;padding-top:14px}
+.chips:empty{display:none}
+.chips button{border:1px solid var(--line);background:none;border-radius:99px;padding:6px 14px;font-size:12px;cursor:pointer;min-height:36px}
+.chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+main{padding-top:20px;padding-bottom:30px;min-height:40vh}
+h2.sec{font-size:11px;font-weight:700;color:var(--muted);margin:6px 0 10px}
+.grid{columns:250px;column-gap:14px;margin-bottom:18px}
+.card{break-inside:avoid;margin:0 0 14px;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:var(--card);cursor:pointer;position:relative;transition:box-shadow .15s}
+.card:hover{box-shadow:0 2px 10px light-dark(#0000001a,#00000066)}
+.card h3{margin:0 26px 6px 0;font-size:15px;line-height:1.3;font-weight:700;overflow-wrap:anywhere}
+.card ul{margin:0;padding:0;list-style:none}
+.card li{padding:2px 0 2px 22px;position:relative;overflow-wrap:anywhere;font-size:13px}
+.card li::before{content:"";position:absolute;left:0;top:5px;width:13px;height:13px;border:2px solid light-dark(#b4b7bf,#5a5d66);border-radius:4px;box-sizing:border-box}
+.card .txt{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px;max-height:14em;overflow:hidden}
+.card .more{margin:6px 0 0;font-size:11px;color:var(--muted)}
+.card .pin{position:absolute;right:12px;top:12px;color:var(--muted)}
+.lbls{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.lbls span{font-size:11px;padding:2px 8px;border-radius:99px;background:light-dark(#0000000d,#ffffff14)}
+.c-red{background:var(--c-red)}.c-orange{background:var(--c-orange)}.c-yellow{background:var(--c-yellow)}.c-green{background:var(--c-green)}.c-blue{background:var(--c-blue)}.c-purple{background:var(--c-purple)}.c-gray{background:var(--c-gray)}
+.empty{max-width:520px;padding:40px 0;color:var(--muted)}.empty b{color:var(--ink);display:block;font-size:18px;margin-bottom:6px}
+.foot{padding-bottom:calc(40px + env(safe-area-inset-bottom)) !important;padding-bottom:40px;color:var(--muted);font-size:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--line);padding-top:18px}
+.foot p{flex-basis:100%;margin:4px 0 0}
+.overlay{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;padding:20px;z-index:10}
+.overlay[hidden]{display:none}
+.sheet{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);background:var(--card);color:var(--ink);width:min(640px,100%);max-height:calc(100vh - 40px);border-radius:18px;display:flex;flex-direction:column;box-shadow:0 20px 60px #0006;overflow:hidden}
+.sh-head{display:flex;gap:8px;align-items:center;padding:16px 16px 4px 20px}
+.ed-title{flex:1;border:0;background:none;font-size:20px;font-weight:800;padding:6px 0}
+.ed-title:focus{outline:none}
+.sh-body{overflow-y:auto;padding:4px 20px 12px;flex:1}
+.ed-text{width:100%;min-height:200px;border:0;background:none;resize:none;font-size:15px;line-height:1.55}
+.ed-text:focus{outline:none}
+.ed-list{list-style:none;margin:0;padding:0}
+.ed-list li{display:flex;align-items:flex-start;gap:8px;min-height:44px;border-bottom:1px solid light-dark(#0000000a,#ffffff0d)}
+.ed-list input[type=checkbox]{-webkit-appearance:none;appearance:none;width:22px;height:22px;flex:none;margin:10px 0 0;border:2px solid light-dark(#b4b7bf,#5a5d66);border-radius:7px;background:var(--card);display:grid;place-content:center;cursor:pointer;transition:background .15s,border-color .15s,transform .1s}
+.ed-list input[type=checkbox]::after{content:"";width:5px;height:10px;margin-top:-2px;border:solid var(--accentInk);border-width:0 2.5px 2.5px 0;transform:rotate(45deg) scale(0);transition:transform .15s ease-out}
+.ed-list input[type=checkbox]:hover{border-color:var(--accent)}
+.ed-list input[type=checkbox]:active{transform:scale(.9)}
+.ed-list input[type=checkbox]:checked{background:var(--accent);border-color:var(--accent)}
+.ed-list input[type=checkbox]:checked::after{transform:rotate(45deg) scale(1)}
+.ed-list input[type=checkbox]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.ed-list .it,.ibl .ib{flex:1;display:block;width:100%;border:0;background:none;font-size:15px;line-height:1.4;padding:9px 0;resize:none;overflow:hidden;field-sizing:content}
+.ed-list .it:focus{outline:none}
+.ed-list.done .it{text-decoration:line-through;color:var(--muted)}
+.ed-add{display:flex;align-items:center;gap:10px;min-height:48px}
+.ed-add .plus{width:22px;text-align:center;font-size:20px;color:var(--muted)}
+.ed-add input{flex:1;border:0;background:none;font-size:15px;padding:10px 0}
+.ed-add input:focus{outline:none}
+.done-tog{background:none;border:0;padding:12px 0;font-weight:700;color:var(--muted);cursor:pointer;min-height:44px}
+.ed-labels{width:100%;margin-top:12px;border:1px dashed var(--line);border-radius:10px;background:none;padding:8px 12px;font-size:14px}
+.icon{width:44px;height:44px;border:0;background:none;border-radius:10px;cursor:pointer;color:var(--muted);flex:none;display:grid;place-items:center;font-size:20px}
+.icon:hover{background:light-dark(#0000000d,#ffffff14)}.icon.on{color:var(--accent)}
+.x{font-size:20px}
+.sh-foot{display:flex;flex-wrap:wrap;gap:6px;align-items:center;padding:10px 14px;border-top:1px solid light-dark(#00000014,#ffffff14)}
+.sh-foot .grow{flex:1}
+.sw{width:28px;height:28px;border-radius:50%;border:2px solid light-dark(#0002,#fff3);cursor:pointer;padding:0}
+.sw[aria-pressed=true]{border-color:var(--ink);box-shadow:0 0 0 2px var(--card) inset}
+.sw.c-none{background:var(--card)}
+.swatches{display:flex;gap:6px;margin-right:auto;flex-wrap:wrap}
+.sbtn{height:40px;padding:0 12px;border-radius:10px;border:0;background:light-dark(#0000000d,#ffffff14);cursor:pointer;font-weight:600;font-size:12px}
+.danger{color:var(--danger)}
+.stamp{margin:0;padding:0 20px 12px;font-size:11px;color:var(--muted)}
+.link{background:none;border:0;color:var(--accent);font-weight:700;cursor:pointer;padding:8px 0;min-height:40px}
+.toast{position:fixed;left:50%;bottom:calc(24px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 18px;border-radius:12px;display:flex;gap:14px;align-items:center;z-index:20;max-width:calc(100vw - 32px);box-shadow:0 8px 30px #0004}
+.toast[hidden]{display:none}.toast .link{color:light-dark(#9db8ff,#1d4ed8)}
+.vbox{max-width:480px;display:grid;gap:12px;padding:10px 0 30px}
+.vbox h2{margin:0;font-size:22px}.vbox p{margin:0;color:var(--muted)}.vbox p b{color:var(--ink)}
+.vbox label{display:grid;gap:6px;font-weight:600;font-size:12px}
+.vbox input,.vadd input,.imp select{height:48px;border-radius:12px;border:1px solid var(--line);background:var(--card);padding:0 14px;font-size:14px}
+.credit{max-width:820px}
+.csum{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:flex-end;padding:4px 0 14px}
+.csum span{display:block;font-size:12px;color:var(--muted);font-weight:600}.csum>div>b{font-size:30px;font-weight:800;letter-spacing:-.01em;font-variant-numeric:tabular-nums}
+.cby{display:flex;flex-wrap:wrap;gap:6px}.cby span{display:inline-block;font-size:12px;color:var(--ink);background:light-dark(#0000000a,#ffffff12);padding:5px 10px;border-radius:99px;font-weight:500}.cby b{font-variant-numeric:tabular-nums}
+.cform{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1.2fr) minmax(0,1fr) auto auto auto;gap:8px;margin-bottom:16px}
+.cform input,.cform select{height:42px;border:1px solid var(--line);border-radius:10px;padding:0 10px;background:var(--card);font-size:14px;min-width:0}
+.cform .camt{text-align:right;font-variant-numeric:tabular-nums}.cform .cdate{width:100px;text-align:center;font-variant-numeric:tabular-nums}
+.cbtns{display:flex;gap:6px}.cbtns .btn{height:42px}
+.clist{list-style:none;margin:0 0 8px;padding:0;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.clist li{display:flex;align-items:center;gap:10px;padding:8px 6px 8px 12px;border-top:1px solid var(--line);min-height:56px}
+.clist li:first-child{border-top:0}.clist li.cedit{display:block;padding:10px}.clist li.cedit .cform{margin:0}
+.cmain{flex:1;min-width:0;cursor:pointer}.cwhat{display:block;overflow-wrap:anywhere}.cmain small{color:var(--muted);font-size:12px}
+.neg{color:var(--danger)}.csplit{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.camtv{font-weight:700;font-variant-numeric:tabular-nums;white-space:nowrap}
+.clist li.paid .cwhat,.clist li.paid .camtv{color:var(--muted);text-decoration:line-through}
+.cchk{-webkit-appearance:none;appearance:none;width:22px;height:22px;flex:none;border:2px solid light-dark(#b4b7bf,#5a5d66);border-radius:7px;background:var(--card);display:grid;place-content:center;cursor:pointer;transition:background .15s,border-color .15s}
+.cchk::after{content:"";width:5px;height:10px;margin-top:-2px;border:solid var(--accentInk);border-width:0 2.5px 2.5px 0;transform:rotate(45deg) scale(0);transition:transform .15s}
+.cchk:checked{background:#16a34a;border-color:#16a34a}.cchk:checked::after{transform:rotate(45deg) scale(1);border-color:#fff}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:12px;padding:3px;gap:3px;justify-self:start}
+.seg button{border:0;background:none;padding:8px 14px;border-radius:9px;font-weight:700;cursor:pointer;min-height:40px;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.vbox .note{font-size:12px}
+.err{color:var(--danger)!important;min-height:1.4em;font-weight:600}
+.vtools{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.vadd{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,180px) auto;gap:8px;flex:1 1 520px}
+.vgroup{margin-bottom:20px}.vgroup h3{font-size:12px;color:var(--muted);margin:0 0 6px}
+.vgroup ul{list-style:none;margin:0;padding:0;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.vgroup li{display:flex;align-items:center;gap:6px;padding:6px 6px 6px 14px;border-top:1px solid var(--line);min-height:52px}
+.vgroup li:first-child{border-top:0}
+.vt{flex:1;overflow-wrap:anywhere}.vline{cursor:copy}
+.pw b{display:block;margin-bottom:2px}
+.pwr{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:4px}.pwr span{width:72px;color:var(--muted);font-size:11px;flex:none}
+.pwr code{font:600 13px/1.3 ui-monospace,Menlo,Consolas,monospace;overflow-wrap:anywhere}.pwr .sbtn{height:34px}.pwr a{color:var(--accent);overflow-wrap:anywhere}
+.pwnote{white-space:pre-wrap;color:var(--muted);font-size:12px;margin-top:4px}
+.vgroup li.pwedit{display:block;padding:8px 14px}
+.pwform{display:grid;gap:10px;max-width:520px}.pwform label{display:grid;gap:4px;font-size:11px;font-weight:600}
+.vgroup .pwform input,.pwform textarea{flex:none;width:100%;height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--card);font-size:14px}
+.pwform textarea{height:auto;padding:8px 10px;resize:vertical}.pwbtns{display:flex;gap:8px}
+.pk textarea{width:100%;border:1px solid var(--line);border-radius:10px;padding:10px;background:var(--card);font:11px/1.4 ui-monospace,Menlo,Consolas,monospace;resize:vertical}
+.pk label{display:grid;gap:6px;font-weight:600;font-size:12px;margin:10px 0}.pk input[type=text],.pk input:not([type]){height:46px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card);font-size:14px;width:100%}
+.ktree{list-style:none;margin:0;padding:0}
+.ktop{border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.ktree li{border-top:1px solid var(--line)}.ktop>li:first-child{border-top:0}
+.kfold,.kname{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:none;border:0;padding:11px 14px 11px calc(14px + var(--d,0)*20px);font:inherit;font-weight:400;color:var(--ink);cursor:pointer;min-height:44px}
+.kfold:hover,.kname:hover{background:light-dark(#0000000a,#ffffff0d)}
+.kpm{display:inline-block;width:14px;text-align:center;color:var(--muted)}
+.kfold small{margin-left:auto;color:var(--muted);font-size:12px}
+.kname{padding-left:calc(36px + var(--d,0)*20px)}
+.ki.open{background:light-dark(#00000005,#ffffff08)}
+.kdet{padding:0 14px 12px calc(36px + var(--d,0)*20px)}.kdet,.kdet *{font-weight:400!important}.kdet .sbtn{font-weight:500!important}
+.ktree li.pwedit{padding:8px 14px 12px calc(36px + var(--d,0)*20px)}
+.ktree .pwform input,.ktree .pwform textarea{width:100%;height:44px;border:1px solid var(--line);border-radius:8px;padding:0 10px;background:var(--card);font-size:14px}.ktree .pwform textarea{height:auto;padding:8px 10px}
+.kpg{display:grid;grid-template-columns:repeat(auto-fill,minmax(180px,1fr));gap:4px 12px;margin:8px 0 12px}.kpg label{display:flex;gap:8px;align-items:center;font-weight:500;min-height:34px}.kpg input{width:18px;height:18px}.kpg small{color:var(--muted)}
+.pk .rowf,.pkin .rowf{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}.pkin .rowf input{flex:1 1 180px;height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card);font-size:14px}.pkin .pkerr{display:block;margin-top:4px}.pksent{font-size:12px}.pk p{margin:8px 0}
+.vgroup li input{flex:1;height:40px;border:1px solid var(--accent);border-radius:8px;padding:0 10px;background:var(--card)}
+.tok{font:inherit;font-weight:700;background:light-dark(#1d4ed812,#8fb0ff22);color:var(--accent);border:0;border-radius:6px;padding:1px 6px;margin:1px 0;cursor:pointer}
+.imp ol{padding-left:20px;margin:0 0 12px}.imp li{margin-bottom:6px}
+.imp a{color:var(--accent)}
+.imp input[type=file]{margin:6px 0 10px;max-width:100%}
+.irow{display:flex;gap:10px;align-items:center;padding:8px 0;border-top:1px solid var(--line)}
+.irow .t{flex:1}.irow small{display:block;color:var(--muted)}
+.irow select{height:40px;flex:none;width:150px}
+.hint{background:var(--c-yellow);padding:10px 12px;border-radius:10px;font-size:12px;margin:8px 0}
+@media(max-width:600px){
+ .qa{grid-template-columns:minmax(0,1fr) auto}.qa .qwrap{grid-column:1/-1}
+ .ibl li{grid-template-columns:minmax(0,1fr) 44px}.ibl select{grid-column:1/-1;grid-row:2}
+ .overlay{padding:0;align-items:stretch}.sheet{max-height:none;height:100%;border-radius:0}
+ .cform{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.cform .cw{grid-column:1/-1}.cform .cdate{width:100%}.cbtns{grid-column:1/-1}.cbtns .btn{flex:1}.csum>div>b{font-size:26px}
+ .vadd{grid-template-columns:minmax(0,1fr) auto}.vadd input:first-child{grid-column:1/-1}
+ .grid{columns:1}.card{padding:14px}
+ .top{padding:calc(10px + env(safe-area-inset-top)) 0 12px}h1{font-size:22px}.row1{flex-wrap:nowrap}.pill{font-size:11px;padding:4px 10px;overflow:hidden;text-overflow:ellipsis}
+ .qa{margin-top:8px;gap:6px}.qa input,.qa select,.qa .btn{height:42px}.qa input,.qa select{padding:0 12px}.qicons{top:3px;right:3px}.mic{width:36px;height:36px}.row2{margin-top:6px}.row2 input{height:36px}
+ .row2{gap:8px;flex-wrap:nowrap}.row2 input{flex:1 1 auto;min-width:0}.row2 .btn{flex:none;padding:0 12px;font-size:13px}
+ .pill{font-size:11px}.ibl small,.card .more,.stamp{font-size:12px}.lbls span{font-size:11px}.chips button{font-size:13px}
+ .tabs{margin-top:8px;gap:0}.tabs button{padding:12px 9px;font-size:13px}.tabs small{margin-left:3px}
+ main{padding-top:14px}.toast{top:calc(12px + env(safe-area-inset-top));bottom:auto}.row1 h1{flex:none}.wrap{padding-inline:14px}
+ .card h3{font-size:15px}.card li,.card .txt{font-size:14px}
+ .ibl li{padding:8px 8px 10px 12px}.ibl .ib{font-size:14px}
+ .sh-head{padding:12px 8px 4px 14px}.sh-body{padding:4px 14px 12px}.ed-title{font-size:18px}.sh-foot{padding:10px}.sbtn{padding:0 10px}
+ .vgroup li{flex-wrap:wrap}.vt{flex-basis:100%}
+}
+@media(max-width:600px){.tabs button{flex:none}}
+@media(max-width:430px){
+ .row1{flex-wrap:wrap;gap:6px}.row1 .pill{max-width:100%}
+ .qa .btn{padding:0 16px}
+ .tabs button{padding:12px 5px;font-size:12px}.tabs small{margin-left:2px}
+ .qwrap input{padding-left:12px}
+}
+@media(max-width:360px){.tabs button{padding:12px 3px;font-size:11.5px}.tabs small{font-size:11px}}
+@media(max-width:600px){input,select,textarea{font-size:16px!important}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header class="top">
+ <div class="wrap">
+  <div class="row1"><h1>Minnisbankinn</h1><span id="sync" class="pill wait">Tengist…</span></div>
+  <form id="qa" class="qa" autocomplete="off">
+   <label for="qaText" class="sr">Skrá minnisatriði</label>
+   <div class="qwrap"><input id="qaText" placeholder="Skrá minnisatriði…" enterkeyhint="done">
+   <div class="qicons"><button type="button" class="mic" id="imgBtn" aria-label="Setja inn skjámynd" title="Setja inn skjámynd (eða Ctrl+V)"><svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm0 2v9.6l3.5-3.6 3 3 4-4.6L19 14V6H5zm3.5 1.5a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3z"/></svg></button></div></div><input type="file" id="imgFile" accept="image/*" multiple hidden>
+   <select id="qaTarget" aria-label="Hvert fer atriðið"></select>
+   <button class="btn primary" type="submit">Skrá</button>
+  </form>
+  <div class="row2">
+   <input id="search" type="search" placeholder="Leita" aria-label="Leita">
+  </div>
+ </div>
+</header>
+<nav class="tabs wrap" id="tabs" role="tablist"></nav>
+<div id="labels" class="wrap chips"></div>
+<main class="wrap" id="main"></main>
+<footer class="wrap foot">
+ <button class="sbtn" id="backupBtn" type="button">Vista öryggisafrit</button>
+ <button class="sbtn" id="restoreBtn" type="button">Lesa inn öryggisafrit</button>
+ <span style="flex:1"></span><span id="acct" style="font-size:12px"></span><button class="sbtn" id="logoutBtn" type="button" hidden>Skrá út</button>
+ <p>Allt vistast fyrst á tækinu og samstillist við reikninginn þinn þegar netið er til staðar. Miðarnir eru aðeins sýnilegir þér.</p>
+</footer>
+<div id="ov" class="overlay" hidden><div class="sheet" role="dialog" aria-modal="true" id="sb"></div></div>
+<div id="toast" class="toast" hidden role="status"></div>
+
+<script>
+{
+const P='mb1:';
+const LS={get(k,d){try{const v=localStorage.getItem(P+k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(P+k,JSON.stringify(v))}catch(e){}}};
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,9);
+const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+const COLORS=['none','red','orange','yellow','green','blue','purple','gray'];
+const CNAME={none:'Enginn litur',red:'Rauður',orange:'Appelsínugulur',yellow:'Gulur',green:'Grænn',blue:'Blár',purple:'Fjólublár',gray:'Grár'};
+const KEEPC={RED:'red',PINK:'red',ORANGE:'orange',BROWN:'orange',YELLOW:'yellow',GREEN:'green',TEAL:'green',BLUE:'blue',CERULEAN:'blue',PURPLE:'purple',GRAY:'gray',GREY:'gray'};
+const SENS=/lykil|pin\b|pinn|password|aðgangsor|kóð/i;
+const PIN='<svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M16 3v2h-1v5l3 3v2h-5v6l-1 1-1-1v-6H6v-2l3-3V5H8V3h8z"/></svg>';
+const fmt=t=>t?new Date(t).toLocaleString('is-IS',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'';
+
+let notes=LS.get('notes',{});
+let pending=LS.get('pending',{});
+const VS={vault:{id:'vault',name:'Hólfið',blob:LS.get('vault',null),pending:LS.get('vaultPending',false),k:null,entries:null,ref:null,timer:null,show:new Set()},
+ keys:{id:'keys',name:'Lyklar',blob:LS.get('keys',null),pending:LS.get('keysPending',false),k:null,entries:null,ref:null,timer:null,show:new Set()}};
+const S=()=>VS[st.view==='keys'?'keys':'vault'];
+const PK_ON=false;
+let col=null,vref=null,remoteOk=false,dbTried=false,timedOut=false;
+const st={view:LS.get('view','inbox'),q:'',label:'',open:null,sheet:null,showDone:false,target:LS.get('target2','inbox'),vEdit:null,vKind:'pin',vChg:false,cEdit:null,cShowPaid:false,kOpen:new Set(),kItem:null};
+if(st.view==='vault')st.view='notes';
+const ago=t=>{const s=(Date.now()-t)/1000;if(s<60)return 'rétt í þessu';if(s<3600)return `fyrir ${Math.floor(s/60)} mín`;if(s<86400)return `fyrir ${Math.floor(s/3600)} klst`;return fmt(t)};
+let imp=[];let pkg=null,pkCol=null,pkDocs=[],myUid=null;
+const incoming=()=>pkDocs.filter(p=>p.fromUid!==myUid),sentPk=()=>pkDocs.filter(p=>p.fromUid===myUid);
+
+/* ---------- vistun og samstilling ---------- */
+function persist(){LS.set('notes',notes);LS.set('pending',pending)}
+function touch(n){n.updated=Date.now();notes[n.id]=n;pending[n.id]='set';persist();schedFlush();renderStatus()}
+function removeNote(id){const o=notes[id];if(o&&(o.img||o.imgLocal))setTimeout(()=>cleanImg(o),9000);delete notes[id];pending[id]='del';persist();schedFlush();renderStatus()}
+let typeT=null,typeNote=null;
+function typed(n){typeNote=n;clearTimeout(typeT);typeT=setTimeout(()=>{typeNote=null;touch(n);renderGrid()},400)}
+function flushTyping(){if(typeNote){clearTimeout(typeT);const n=typeNote;typeNote=null;touch(n)}}
+let flushT=null,flushing=false,retryT=null;
+function schedFlush(ms=1200){clearTimeout(flushT);flushT=setTimeout(flush,ms)}
+async function flush(){
+ if(!col||flushing)return;flushing=true;
+ try{
+  for(const id of Object.keys(pending)){
+   const op=pending[id],n=notes[id],ver=n&&n.updated;
+   if(op==='set'&&!n){delete pending[id];continue}
+   try{
+    if(op==='set')await col.doc(id).set(JSON.parse(JSON.stringify(n)));else await col.doc(id).delete();
+    if(pending[id]===op&&(op==='del'||(notes[id]&&notes[id].updated===ver)))delete pending[id];
+   }catch(e){
+    if(e&&e.code==='invalid_argument'){console.warn('skip',id,e);delete pending[id];continue}
+    if(e&&e.code==='quota_exceeded'){toast('Gagnagrunnurinn er fullur. Eyddu gömlum miðum.');break}
+    throw e}
+  }
+  for(const V of Object.values(VS))if(V.pending&&V.blob&&V.ref){const ver=V.blob.updated;await V.ref.set(V.blob);if(V.blob&&V.blob.updated===ver){V.pending=false;LS.set(V.id+'Pending',false)}}
+ }catch(e){console.warn('flush',e)}
+ finally{flushing=false;persist();renderStatus();
+  if(Object.keys(pending).length||VS.vault.pending||VS.keys.pending){clearTimeout(retryT);retryT=setTimeout(flush,navigator.onLine?15000:45000)}}
+}
+addEventListener('online',()=>{renderStatus();flush();uploadPending()});addEventListener('offline',renderStatus);
+function renderStatus(){
+ const p=Object.keys(pending).length+(VS.vault.pending?1:0)+(VS.keys.pending?1:0),el=$('#sync');let t,c;
+ if(!navigator.onLine){t=p?`Ótengdur · ${p} í bið`:'Ótengdur';c='off'}
+ else if(!dbTried){t='Tengist…';c='wait'}
+ else if(!col){t=sb?'Ekki innskráður':'Aðeins á tækinu';c='off'}
+ else if(!remoteOk&&timedOut){t=p?`Ekkert samband · ${p} í bið`:'Ekkert samband';c='off'}
+ else if(p){t=`Samstilli ${p}…`;c='wait'}
+ else if(!remoteOk){t='Tengist…';c='wait'}
+ else{t='Samstillt';c='ok'}
+ el.textContent=t;el.className='pill '+c}
+function applyRemote(s){
+ let ch=false;const seen=new Set();
+ for(const d of s.docs){seen.add(d.id);if(pending[d.id])continue;const v=d.data();if(!v)continue;
+  const cur=notes[d.id];if(!cur||cur.updated!==v.updated){notes[d.id]=Object.assign(JSON.parse(JSON.stringify(v)),{id:d.id});ch=true}}
+ if(!s.metadata.fromCache)for(const id of Object.keys(notes))if(!seen.has(id)&&!pending[id]&&notes[id].updated){delete notes[id];ch=true}
+ if(ch){persist();renderGrid();
+  if(st.sheet==='note'&&!pending[st.open]){if(!notes[st.open])closeSheet();else if(!$('#sb').contains(document.activeElement))renderSheet()}}
+ renderStatus()}
+async function applyVault(V,s){
+ if(V.pending||!s.exists)return;const v=s.data();if(!v||(V.blob&&v.updated===V.blob.updated))return;
+ V.blob=JSON.parse(JSON.stringify(v));LS.set(V.id,V.blob);
+ if(V.k){if(V.k.salt!==V.blob.salt)lockVault(V);else try{V.entries=await decryptV(V.k.key,V.blob)}catch(e){lockVault(V)}}
+ if(st.view===V.id)renderMain()}
+
+/* ---------- dulkóðun ---------- */
+const b64=buf=>{const a=new Uint8Array(buf);let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode.apply(null,a.subarray(i,i+8192));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function derive(pw,salt){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
+ return crypto.subtle.deriveKey({name:'PBKDF2',salt:unb64(salt),iterations:600000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function decryptV(key,v){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(v.iv)},key,unb64(v.ct));return JSON.parse(new TextDecoder().decode(pt)).entries||[]}
+async function saveVault(V){
+ V=V||S();const k=V.k;if(!k)return;
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k.key,new TextEncoder().encode(JSON.stringify({entries:V.entries})));
+ V.blob={v:1,kdf:'PBKDF2-SHA256-600000/AES-GCM',kind:k.kind||'pw',salt:k.salt,iv:b64(iv),ct:b64(ct),updated:Date.now()};
+ LS.set(V.id,V.blob);V.pending=true;LS.set(V.id+'Pending',true);schedFlush(300);renderStatus()}
+function lockVault(V){V=V||S();V.k=null;V.entries=null;st.vEdit=null;st.vChg=false;V.show.clear();pkg=null;if(st.sheet==='pkgOut'||st.sheet==='pkgIn'){st.sheet=null;$('#ov').hidden=true}clearTimeout(V.timer);if(st.view===V.id)renderMain();renderTabs()}
+function bumpLock(){for(const V of Object.values(VS))if(V.k){clearTimeout(V.timer);V.timer=setTimeout(()=>{lockVault(V);toast(V.name+' læstust sjálfkrafa'.replace('læstust',V.id==='vault'?'læstist':'læstust'))},5*60*1000)}}
+addEventListener('pointerdown',bumpLock);addEventListener('keydown',bumpLock);
+function tokenize(t){const re=/\+?[A-Za-z]{0,3}\d[\d.\-#/]{2,}[A-Za-z#]?/g;let o='',i=0,m;
+ while((m=re.exec(t))){o+=esc(t.slice(i,m.index))+`<button class="tok" data-act="copy" data-v="${esc(m[0])}" title="Afrita">${esc(m[0])}</button>`;i=m.index+m[0].length}
+ return o+esc(t.slice(i))}
+let toastT=null;
+function toast(msg,act,ms){const t=$('#toast');t.innerHTML=`<span>${esc(msg)}</span>${act?`<button class="link" type="button" id="toastAct">${esc(act.label)}</button>`:''}`;t.hidden=false;
+ if(act)$('#toastAct').onclick=()=>{t.hidden=true;act.fn()};clearTimeout(toastT);toastT=setTimeout(()=>{t.hidden=true},ms||(act?7000:2600))}
+async function copy(v){try{await navigator.clipboard.writeText(v);toast('Afritað')}catch(e){toast('Vafrinn leyfði ekki afritun')}}
+
+/* ---------- birting ---------- */
+function blank(type){const t=Date.now();return{id:nid(),title:'',type,text:'',items:[],pinned:false,archived:false,color:'none',labels:[],created:t,updated:0}}
+function visible(){
+ const q=norm(st.q);
+ return Object.values(notes).filter(n=>!n.inbox&&!n.credit&&(st.view==='archive')===!!n.archived)
+  .filter(n=>!st.label||(n.labels||[]).includes(st.label))
+  .filter(n=>!q||norm([n.title,n.text,...(n.items||[]).map(i=>i.text),...(n.labels||[])].join(' ')).includes(q))
+  .sort((a,b)=>(b.pinned-a.pinned)||((b.updated||b.created)-(a.updated||a.created)))}
+function cardHTML(n){
+ const items=n.items||[],open=items.filter(i=>!i.done),done=items.length-open.length;
+ const body=n.type==='list'
+  ?`<ul>${open.slice(0,8).map(i=>`<li>${esc(i.text)}</li>`).join('')}</ul>${open.length>8?`<p class="more">+ ${open.length-8} fleiri</p>`:''}${done?`<p class="more">✓ ${done} kláruð</p>`:''}`
+  :`<p class="txt">${esc((n.text||'').slice(0,500))}</p>`;
+ return `<article class="card c-${esc(n.color||'none')}" data-act="open" data-id="${esc(n.id)}" tabindex="0">${n.pinned?`<span class="pin">${PIN}</span>`:''}${imgTag(n,'cimg')}${n.title?`<h3>${esc(n.title)}</h3>`:''}${body}${(n.labels||[]).length?`<div class="lbls">${n.labels.map(l=>`<span>${esc(l)}</span>`).join('')}</div>`:''}</article>`}
+function renderTabs(){
+ const all=Object.values(notes).filter(n=>!n.credit),a=all.filter(n=>!n.inbox),ci=all.length-a.length,cc=Object.values(notes).filter(n=>n.credit&&!n.paid).length,cn=a.filter(n=>!n.archived).length,ca=a.length-cn;
+ const T=[['inbox','Skyndi',ci],['notes','Tékk',cn],['vault','Hólfið',PK_ON&&incoming().length?'●':''],['keys','Lyklar',''],['credit','Inneign',cc],['archive','Safn',ca]];
+ $('#tabs').innerHTML=T.map(([v,l,c])=>`<button role="tab" data-act="tab" data-v="${v}" aria-selected="${st.view===v}">${l}${c!==''?`<small>${c}</small>`:''}</button>`).join('')}
+function renderLabels(){
+ if(st.view==='vault'||st.view==='keys'||st.view==='inbox'||st.view==='credit'){$('#labels').innerHTML='';return}
+ const L=[...new Set(Object.values(notes).filter(n=>!n.credit).flatMap(n=>n.labels||[]))].sort((a,b)=>a.localeCompare(b,'is'));
+ $('#labels').innerHTML=L.length?[`<button data-act="label" data-v="" aria-pressed="${!st.label}">Allt</button>`,...L.map(l=>`<button data-act="label" data-v="${esc(l)}" aria-pressed="${st.label===l}">${esc(l)}</button>`)].join(''):''}
+function renderTargets(){
+ const s=$('#qaTarget');if(document.activeElement===s)return;const keep=s.value;
+ const lists=listNotes();
+ if(st.target!=='inbox'&&!lists.some(n=>n.id===st.target))st.target='inbox';
+ s.innerHTML=`<option value="inbox">→ Skyndi</option><option value="new">+ Nýr miði</option><option value="newlist">+ Nýr listi</option>`+(lists.length?`<optgroup label="Bæta á lista">${lists.map(n=>`<option value="${esc(n.id)}">→ ${esc(n.title||'Listi án titils')}</option>`).join('')}</optgroup>`:'');
+s.value=(keep==='new'||keep==='newlist')&&$('#qaText').value.trim()?keep:st.target}
+function listNotes(){return Object.values(notes).filter(n=>!n.inbox&&!n.credit&&n.type==='list'&&!n.archived).sort((a,b)=>(a.title||'').localeCompare(b.title||'','is'))}
+function inboxHTML(){
+ const q=norm(st.q),I=Object.values(notes).filter(n=>n.inbox&&(!q||norm(n.text).includes(q))).sort((a,b)=>(b.created||0)-(a.created||0));
+ const L=listNotes();
+ const opts=`<option value="">Færa…</option><option value="note">Gera að nýjum miða</option><option value="list">Gera að nýjum lista</option>${L.length?`<optgroup label="Bæta á lista">${L.map(n=>`<option value="to:${esc(n.id)}">${esc(n.title||'Listi án titils')}</option>`).join('')}</optgroup>`:''}${S().k?'<option value="vault">Í hólfið</option>':''}`;
+ return `<div class="ibox"><p class="lead">Hér lendir allt sem þú skráir eða setur inn í flýti. Flokkaðu það seinna á lista eða í nýjan miða.</p><p class="lead tip" style="font-size:12px">Skjámynd: ýttu á myndatáknið í reitnum efst. Á tölvu geturðu líka límt hana inn með Ctrl+V (Win+Shift+S tekur skjámynd beint í klippiborðið).</p>
+ ${I.length?`<ul class="ibl">${I.map(n=>`<li data-id="${esc(n.id)}"><div>${n.img||n.imgLocal?(imgSrc(n)?`<button class="thumb" data-act="viewImg" data-id="${esc(n.id)}" aria-label="Skoða mynd"><img src="${esc(imgSrc(n))}" alt="Skjámynd"></button>`:`<div class="thumb ph">Myndin er að berast frá hinu tækinu…</div>`):''}<textarea class="ib" rows="1" aria-label="Atriði" placeholder="${n.img||n.imgLocal?'Skrifaðu athugasemd við myndina (má sleppa)':''}">${esc(n.text)}</textarea><small>${esc(ago(n.created))}${n.imgLocal&&imgCache[n.id]?' · bíður upphleðslu':''}</small></div><select class="ibAct" aria-label="Færa atriði">${opts}</select><button class="icon x" data-act="ibDel" aria-label="Eyða" title="Eyða">×</button></li>`).join('')}</ul>`
+  :`<div class="empty"><b>${q?'Ekkert fannst':'Skyndi er tómt'}</b>${q?'':'Skrifaðu í reitinn efst. Það sem þú skráir lendir hér.'}</div>`}</div>`}
+function renderGrid(){renderTabs();renderLabels();renderTargets();if(st.view!=='vault'&&st.view!=='keys')renderMain()}
+function renderMain(){
+ const m=$('#main');
+ if(st.view==='vault'||st.view==='keys'){m.innerHTML=vaultHTML();return}
+ if(st.view==='credit'){const ae=document.activeElement;if(ae&&m.contains(ae)&&ae.closest('form'))return;m.innerHTML=creditHTML();return}
+ if(st.view==='inbox'){const ae=document.activeElement;if((ae&&m.contains(ae)&&ae.classList.contains('ib')))return;m.innerHTML=inboxHTML();growAll(m);return}
+ const v=visible(),pin=v.filter(n=>n.pinned),rest=v.filter(n=>!n.pinned);
+ if(!v.length){m.innerHTML=st.q||st.label?`<div class="empty"><b>Ekkert fannst</b>Prófaðu annað leitarorð.</div>`
+  :st.view==='archive'?`<div class="empty"><b>Safnið er tómt</b>Miðar sem þú setur í safn birtast hér.</div>`
+  :`<div class="empty"><b>Ekkert í Tékk ennþá</b>Skráðu fyrsta atriðið í reitinn efst, eða veldu „+ Nýr listi“ í fellilistanum við hliðina.</div>`;return}
+ m.innerHTML=(pin.length&&rest.length?`<h2 class="sec">Festir</h2>`:'')+(pin.length?`<div class="grid">${pin.map(cardHTML).join('')}</div>`:'')
+  +(pin.length&&rest.length?`<h2 class="sec">Aðrir</h2>`:'')+(rest.length?`<div class="grid">${rest.map(cardHTML).join('')}</div>`:'')}
+function vaultHTML(){
+ const V=S(),K=V.id==='keys',nm=V.name;
+ if(!(window.crypto&&crypto.subtle))return `<div class="vbox"><h2>${nm}</h2><p>Þessi vafri leyfir ekki dulkóðun hér.</p></div>`;
+ if(!V.blob)return `<form class="vbox" id="vCreate"><h2>${K?'Búa til Lykla':'Búa til dulkóðað hólf'}</h2>
+  <p>${K?'Hér geymir þú lykilorðin þín: heiti, notandanafn, lykilorð og vefslóð. Lyklar eru varðir með löngu aðallykilorði, ekki PIN, og dulkóðaðir á tækinu.':'Hér geymir þú PIN-númer, kóða, reikningsnúmer og annað viðkvæmt. Allt er dulkóðað á tækinu með PIN-númeri eða lykilorði sem fer aldrei af tækinu.'} <b>Ef þú gleymir ${K?'aðallykilorðinu':'því'} er ekki hægt að endurheimta innihaldið.</b></p>
+  ${keyFields(kk(),'Aðallykill')}
+  ${PK_ON&&!K&&incoming().length?`<div class="hint"><b>Pakki bíður þín${incoming()[0].from?' frá '+esc(incoming()[0].from):''}</b> með ${incoming()[0].n||''} færslum. Sláðu inn kóðann sem þér var sagður og pakkinn fer beint í Hólfið um leið og það er búið til.</div>
+  <label>Kóði<input id="vCode" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="t.d. abcd-efgh-jkmn"></label>`:''}
+  <button class="btn primary">${K?'Búa til Lykla':'Búa til hólf'}</button><p class="err" id="vErr"></p></form>`;
+ const pinV=!K&&V.blob.kind==='pin';
+ if(!V.k)return `<form class="vbox" id="vUnlock"><h2>${K?'Lyklar eru læstir':'Hólfið er læst'}</h2><p>Sláðu inn ${pinV?'PIN-númerið':'aðallykilorðið'}. ${K?'Lyklar læsast':'Hólfið læsist'} sjálfkrafa eftir 5 mínútur án notkunar.</p>
+  <label>${pinV?'PIN':'Aðallykilorð'}<input type="password" id="vp" autocomplete="current-password" required ${pinV?'inputmode="numeric" maxlength="6" pattern="[0-9]*" class="pinin"':''}></label>
+  <button class="btn primary">Opna</button><p class="err" id="vErr"></p></form>`;
+ const q=norm(st.q),E=V.entries.filter(e=>!q||norm([e.text,e.group,e.title,e.user,e.url,e.note].join(' ')).includes(q));
+ const groups=[...new Set(V.entries.map(e=>e.group||''))];
+ const G={};E.forEach(e=>(G[e.group||'']=G[e.group||'']||[]).push(e));
+ const keys=Object.keys(G).sort((a,b)=>a.localeCompare(b,'is'));
+ return `${PK_ON&&!K?pkBanner():''}${K?'':`<div class="vtools"><form class="vadd" id="vAdd"><input id="vNew" placeholder="Nýtt atriði, t.d. Hliðkóði 1234" aria-label="Nýtt atriði"><input id="vGroup" list="vGroups" placeholder="Flokkur" aria-label="Flokkur" value="${esc(LS.get('vgroup',''))}"><button class="btn primary">Bæta við</button></form></div>`}
+ <div class="vtools">${K?`<button class="btn primary" type="button" data-act="vnewpw">+ Nýtt lykilorð</button><button class="sbtn" type="button" data-act="kpOpen">Lesa inn úr KeePass</button>`:''}${PK_ON&&!K?`<button class="sbtn" type="button" data-act="pkgIn">Lesa inn pakka</button><button class="sbtn" type="button" data-act="pkgOut">Útbúa pakka fyrir annan</button>`:''}<span class="grow" style="flex:1"></span><button class="sbtn" type="button" data-act="vchg">${K?'Breyta aðallykilorði':'Breyta lykli'}</button><button class="btn ghost" type="button" data-act="lock">Læsa</button></div>
+ ${st.vChg?`<form class="vbox" id="vChange" style="border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px"><h2 style="font-size:18px">${K?'Breyta aðallykilorði Lykla':'Breyta lykli að Hólfinu'}</h2>${keyFields(kk(),K?'Nýtt aðallykilorð':'Nýr lykill')}<span class="rowf" style="display:flex;gap:8px"><button class="btn primary">Vista</button><button class="sbtn" type="button" data-act="vchg">Hætta við</button></span><p class="err" id="vErr"></p></form>`:''}
+ <datalist id="vGroups">${groups.filter(Boolean).map(g=>`<option value="${esc(g)}">`).join('')}</datalist>
+ ${K&&E.length?keyTree(E,!!q):keys.length?keys.map(k=>`<section class="vgroup"><h3>${esc(k||'Án flokks')}</h3><ul>${G[k].sort((a,b)=>(a.title||a.text||'').localeCompare(b.title||b.text||'','is')).map(vRow).join('')}</ul></section>`).join('')
+  :`<div class="empty"><b>${q?'Ekkert fannst':K?'Engin lykilorð ennþá':'Hólfið er tómt'}</b>${q?'':K?'Ýttu á „+ Nýtt lykilorð“ til að bæta við.':'Bættu við atriði hér að ofan.'}</div>`}
+ ${K?'':`<p class="more" style="color:var(--muted);font-size:11px">Smelltu á línu eða „Afrita“ til að afrita alla línuna.</p>`}`}
+const kk=()=>S().id==='keys'?'pw':st.vKind;
+/* ---------- Inneign ---------- */
+const kr=n=>{const v=Math.round(Number(n)||0);return (v<0?'-':'')+String(Math.abs(v)).replace(/\B(?=(\d{3})+(?!\d))/g,'.')+' kr.'};
+const parseKr=t=>{t=String(t||'').replace(/[−–]/g,'-').replace(/kr\.?/gi,'').replace(/\s/g,'');if(!t)return NaN;
+ if(/,\d{1,2}$/.test(t))t=t.replace(/\./g,'').replace(',','.');else t=t.replace(/[.,]/g,'');return Number(t)};
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+const fmtDay=d=>{if(!d)return '';const [y,m,dd]=d.split('-');return `${dd}.${m}.${y.slice(2)}`};
+function parseDay(t){t=String(t||'').trim();if(!t)return today();
+ const m=t.match(/^(\d{1,2})[.\/\-\s](\d{1,2})(?:[.\/\-\s](\d{2}|\d{4}))?\.?$/);if(!m)return null;
+ let [_,d,mo,y]=m;d=+d;mo=+mo;y=y?(y.length===2?2000+ +y:+y):new Date().getFullYear();
+ const dt=new Date(y,mo-1,d);if(dt.getMonth()!==mo-1||dt.getDate()!==d)return null;
+ return y+'-'+String(mo).padStart(2,'0')+'-'+String(d).padStart(2,'0')}
+function cForm(e,id){
+ const t=e?e.ctype:'utlagt';
+ return `<form class="cform" id="${id}" ${e?`data-cid="${esc(e.id)}"`:''}>
+  <input name="what" placeholder="Fyrir hvað? t.d. Uber í nóvember" value="${esc(e?e.what:'')}" aria-label="Lýsing" class="cw" required>
+  <input name="who" placeholder="Hver? t.d. Sparnaður, Óli" value="${esc(e?e.who:'')}" aria-label="Hver" list="cWho">
+  <input name="amt" placeholder="Upphæð kr." value="${e&&e.amount?esc(kr(e.amount).replace(' kr.','')):''}" aria-label="Upphæð" inputmode="decimal" class="camt">
+  <select name="ctype" aria-label="Tegund"><option value="utlagt" ${t==='utlagt'?'selected':''}>Útlagt</option><option value="lanad" ${t==='lanad'?'selected':''}>Lánað</option><option value="skuld" ${t==='skuld'?'selected':''}>Skuld</option></select>
+  <input name="date" class="cdate" value="${esc(fmtDay(e?e.date:today()))}" placeholder="dd.mm.áá" aria-label="Dagsetning (dd.mm.áá)" inputmode="decimal" autocomplete="off">
+  <span class="cbtns"><button class="btn primary">${e?'Vista':'Skrá'}</button>${e?`<button class="sbtn" type="button" data-act="cCancel">Hætta við</button>`:''}</span>
+ </form>`}
+function creditHTML(){
+ const q=norm(st.q),all=Object.values(notes).filter(n=>n.credit),
+  E=all.filter(n=>!q||norm([n.what,n.who,n.note].join(' ')).includes(q)).sort((a,b)=>(b.date||'').localeCompare(a.date||'')||(b.created-a.created));
+ const open=E.filter(n=>!n.paid),paid=E.filter(n=>n.paid);
+ const total=all.filter(n=>!n.paid).reduce((s,n)=>s+(n.amount||0),0),
+  plus=all.filter(n=>!n.paid&&n.amount>0).reduce((s,n)=>s+n.amount,0),minus=all.filter(n=>!n.paid&&n.amount<0).reduce((s,n)=>s+n.amount,0);
+ const by={};all.filter(n=>!n.paid).forEach(n=>{const k=n.who||'Óskráð';by[k]=(by[k]||0)+(n.amount||0)});
+ const who=[...new Set(all.map(n=>n.who).filter(Boolean))];
+ const row=n=>st.cEdit===n.id?`<li class="cedit">${cForm(n,'cEdit')}</li>`:
+  `<li data-cid="${esc(n.id)}" class="${n.paid?'paid':''}"><input type="checkbox" class="cchk" data-act="cPaid" ${n.paid?'checked':''} aria-label="Greitt">
+   <div class="cmain" data-act="cEditOpen"><span class="cwhat">${esc(n.what||'(án lýsingar)')}</span><small>${[n.who,n.ctype==='lanad'?'Lánað':n.ctype==='skuld'?'Skuld':'Útlagt',fmtDay(n.date),n.paid&&n.paidAt?'greitt '+fmtDay(new Date(n.paidAt).toISOString().slice(0,10)):''].filter(Boolean).map(esc).join(' · ')}</small></div>
+   <span class="camtv${n.amount<0?' neg':''}">${n.amount?kr(n.amount):''}</span><button class="icon x" data-act="cDel" aria-label="Eyða">×</button></li>`;
+ return `<div class="credit">
+  ${cForm(null,'cAdd')}<datalist id="cWho">${who.map(w=>`<option value="${esc(w)}">`).join('')}</datalist>
+  ${open.length?`<ul class="clist">${open.map(row).join('')}</ul>`:`<div class="empty"><b>${q?'Ekkert fannst':'Ekkert útistandandi'}</b>${q?'':'Skráðu það sem þú leggur út eða lánar hér að ofan.'}</div>`}
+  ${paid.length?`<button class="done-tog" data-act="cTogPaid">${st.cShowPaid?'▾':'▸'} ${paid.length} greitt</button>${st.cShowPaid?`<ul class="clist">${paid.map(row).join('')}</ul>`:''}`:''}
+ </div>`}
+function cRead(f){const g=n=>f.elements[n].value.trim();const amt=parseKr(g('amt'));
+ const ct=g('ctype');let a=isNaN(amt)?0:amt;if(ct==='skuld')a=-Math.abs(a);
+ return {what:g('what'),who:g('who'),amount:a,ctype:ct,date:parseDay(g('date'))}}
+const isPw=e=>e.pass!==undefined;
+function keyFields(kind,lbl){
+ const pin=kind==='pin',K=S().id==='keys',min=K?12:10;
+ return `${K?'':`<div class="seg" role="group" aria-label="Tegund lykils"><button type="button" data-act="vkind" data-v="pin" aria-pressed="${pin}">6 tölu PIN</button><button type="button" data-act="vkind" data-v="pw" aria-pressed="${!pin}">Lykilorð</button></div>`}
+  <label>${lbl}${pin?' (6 tölur)':` (minnst ${min} stafir)`}<input type="password" id="vp1" autocomplete="new-password" required ${pin?'inputmode="numeric" maxlength="6" pattern="[0-9]*"':''}></label>
+  <label>Endurtaka<input type="password" id="vp2" autocomplete="new-password" required ${pin?'inputmode="numeric" maxlength="6" pattern="[0-9]*"':''}></label>
+  ${pin?`<p class="note">PIN er þægilegra en veikara en langt lykilorð. Ef einhver kæmist yfir tækið þitt eða dulkóðuðu gögnin gæti hann giskað á 6 tölur. Fyrir hámarksöryggi skaltu velja lykilorð.</p>`:''}`}
+function checkKey(er){
+ const p1=$('#vp1').value,p2=$('#vp2').value,pin=kk()==='pin',min=S().id==='keys'?12:10;
+ if(pin&&!/^\d{6}$/.test(p1)){er.textContent='PIN þarf að vera nákvæmlega 6 tölur.';return null}
+ if(!pin&&p1.length<min){er.textContent=`Lykilorðið þarf að vera minnst ${min} stafir.`;return null}
+ if(p1!==p2){er.textContent=pin?'PIN-númerin stemma ekki.':'Lykilorðin stemma ekki.';return null}
+ return p1}
+function pkBanner(){
+ const inc=incoming(),sent=sentPk();
+ return inc.map(p=>`<form class="hint pkin" data-pid="${esc(p.id)}"><b>Pakki bíður þín${p.from?' frá '+esc(p.from):''}</b> · ${esc(p.n||'')} færslur<span class="rowf"><input class="pkcode" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="Kóðinn sem þér var sagður" aria-label="Kóði"><button class="btn primary">Opna pakka</button></span><span class="err pkerr"></span></form>`).join('')
+  +sent.map(p=>`<div class="hint pksent">Sendur pakki${p.to?' til '+esc(p.to):''} (${esc(p.n||'')} færslur) bíður þess að vera opnaður. <button class="link danger" data-act="pkDel" data-pid="${esc(p.id)}">Eyða pakka</button></div>`).join('')}
+function normCode(c){c=String(c||'').trim();const a=c.toLowerCase().replace(/[^a-z0-9]/g,'');const out=[c];if(a.length===12)out.push(a.replace(/(.{4})(?=.)/g,'$1-'));return out}
+async function importPk(p,code){
+ for(const c of normCode(code)){let E;try{E=await decryptV(await derive(c,p.salt),p)}catch(e){continue}
+  E.forEach(e=>S().entries.push({id:nid(),title:e.title||'',user:e.user||'',pass:e.pass||'',url:e.url||'',note:e.note||'',group:e.group||'Innflutt'}));
+  await saveVault();try{await pkCol.doc(p.id).delete()}catch(e){}
+  pkDocs=pkDocs.filter(x=>x.id!==p.id);toast(E.length===1?'1 færsla komin í Hólfið':`${E.length} færslur komnar í Hólfið`,null,5000);return true}
+ return false}
+const safeUrl=u=>{u=String(u||'').trim();if(!u)return '';if(!/^https?:\/\//i.test(u))u='https://'+u;return /^https:\/\//i.test(u)?u:''};
+function keyTree(E,all){
+ const root={kids:{},items:[]};
+ E.forEach(e=>{let n=root;(e.group||'Án flokks').split(' / ').map(x=>x.trim()||'Án flokks').forEach(seg=>{n=n.kids[seg]=n.kids[seg]||{kids:{},items:[]}});n.items.push(e)});
+ const ed=st.vEdit&&E.find(x=>x.id===st.vEdit),edP=ed?(ed.group||'Án flokks').split(' / ').map(x=>x.trim()||'Án flokks').join(' / '):null;
+ const cnt=n=>n.items.length+Object.values(n.kids).reduce((s,k)=>s+cnt(k),0);
+ const walk=(n,path,depth)=>Object.keys(n.kids).sort((a,b)=>a.localeCompare(b,'is',{numeric:true})).map(name=>{
+  const k=n.kids[name],p=path?path+' / '+name:name,open=all||st.kOpen.has(p)||(edP&&(edP===p||edP.startsWith(p+' / ')));
+  return `<li class="kf" style="--d:${depth}"><button class="kfold" data-act="kFold" data-p="${esc(p)}" aria-expanded="${open}"><span class="kpm">${open?'−':'+'}</span>${esc(name)}<small>${cnt(k)}</small></button>
+   ${open?`<ul class="ktree">${walk(k,p,depth+1)}${k.items.sort((a,b)=>(a.title||'').localeCompare(b.title||'','is',{numeric:true})).map(e=>kItem(e,depth+1)).join('')}</ul>`:''}</li>`}).join('');
+ return `<ul class="ktree ktop">${walk(root,'',0)}</ul>`}
+function kItem(e,depth){
+ if(st.vEdit===e.id)return vRow(e).replace('<li ',`<li style="--d:${depth}" `);
+ const open=st.kItem===e.id,shown=S().show.has(e.id),u=safeUrl(e.url);
+ return `<li class="ki${open?' open':''}" data-vid="${esc(e.id)}" style="--d:${depth}"><button class="kname" data-act="kItem">${esc(e.title||'(án heitis)')}</button>
+  ${open?`<div class="kdet">
+   ${e.user?`<div class="pwr"><span>Notandi</span><code>${esc(e.user)}</code><button class="sbtn" data-act="vcopy" data-f="user">Afrita</button></div>`:''}
+   ${e.pass?`<div class="pwr"><span>Lykilorð</span><code>${shown?esc(e.pass):'••••••••'}</code><button class="sbtn" data-act="vcopy" data-f="pass">Afrita</button><button class="sbtn" data-act="vshow">${shown?'Fela':'Sýna'}</button></div>`:''}
+   ${u?`<div class="pwr"><span>Vefur</span><a href="${esc(u)}" target="_blank" rel="noopener">${esc(e.url)}</a></div>`:''}
+   ${e.note?`<div class="pwnote">${esc(e.note)}</div>`:''}
+   <div class="pwr"><button class="sbtn" data-act="vedit">Breyta</button><button class="sbtn danger" data-act="vdel">Eyða</button></div></div>`:''}</li>`}
+function vRow(e){
+ const id=esc(e.id);
+ if(st.vEdit===e.id){
+  if(isPw(e))return `<li data-vid="${id}" class="pwedit"><div class="pwform">
+   <label>Heiti<input class="vf" data-f="title" value="${esc(e.title)}"></label>
+   <label>Notandanafn<input class="vf" data-f="user" value="${esc(e.user)}" autocomplete="off"></label>
+   <label>Lykilorð<input class="vf" data-f="pass" value="${esc(e.pass)}" autocomplete="off" spellcheck="false"></label>
+   <label>Vefslóð<input class="vf" data-f="url" value="${esc(e.url)}" inputmode="url"></label>
+   <label>Flokkur<input class="vf" data-f="group" value="${esc(e.group)}" list="vGroups"></label>
+   <label>Athugasemd<textarea class="vf" data-f="note" rows="2">${esc(e.note)}</textarea></label>
+   <div class="pwbtns"><button class="btn primary" data-act="vsave">Vista</button><button class="sbtn" data-act="vcancel">Hætta við</button></div></div></li>`;
+  return `<li data-vid="${id}"><input class="vedit" value="${esc(e.text)}" aria-label="Breyta atriði"><button class="sbtn" data-act="vsave">Vista</button></li>`}
+ const tail=`<button class="icon" data-act="vedit" aria-label="Breyta" title="Breyta">✎</button><button class="icon x" data-act="vdel" aria-label="Eyða" title="Eyða">×</button>`;
+ if(!isPw(e))return `<li data-vid="${id}"><span class="vt vline" data-act="copy" data-v="${esc(e.text)}" title="Smelltu til að afrita línuna">${esc(e.text)}</span><button class="sbtn" data-act="copy" data-v="${esc(e.text)}">Afrita</button>${tail}</li>`;
+ const shown=S().show.has(e.id),u=safeUrl(e.url);
+ return `<li data-vid="${id}"><div class="vt pw"><b>${esc(e.title||'(án heitis)')}</b>
+  ${e.user?`<div class="pwr"><span>Notandi</span><code>${esc(e.user)}</code><button class="sbtn" data-act="vcopy" data-f="user">Afrita</button></div>`:''}
+  ${e.pass?`<div class="pwr"><span>Lykilorð</span><code>${shown?esc(e.pass):'••••••••'}</code><button class="sbtn" data-act="vcopy" data-f="pass">Afrita</button><button class="sbtn" data-act="vshow">${shown?'Fela':'Sýna'}</button></div>`:''}
+  ${u?`<div class="pwr"><span>Vefur</span><a href="${esc(u)}" target="_blank" rel="noopener">${esc(e.url)}</a></div>`:''}
+  ${e.note?`<div class="pwnote">${esc(e.note)}</div>`:''}</div>${tail}</li>`}
+
+function renderAll(){renderGrid();renderMain();renderStatus()}
+
+/* ---------- blaðið (ritill og innflutningur) ---------- */
+function openNote(id){st.open=id;st.sheet='note';st.showDone=false;$('#ov').hidden=false;renderSheet()}
+function closeSheet(){
+ if(st.sheet==='login'&&!uid)return;
+ flushTyping();
+ if(st.sheet==='note'){const n=notes[st.open];
+  if(n&&!n.title.trim()&&!(n.text||'').trim()&&!(n.items||[]).length){if(pending[n.id]||n.updated)removeNote(n.id);else delete notes[n.id]}}
+ st.sheet=null;st.open=null;pkg=null;$('#ov').hidden=true;renderGrid()}
+function itemRow(i){return `<li data-iid="${esc(i.id)}"><input type="checkbox" ${i.done?'checked':''} data-act="check" aria-label="Klárað"><textarea class="it" rows="1" aria-label="Atriði">${esc(i.text)}</textarea><button class="icon x" data-act="rmItem" aria-label="Eyða atriði">×</button></li>`}
+function renderSheet(focus){
+ const sb=$('#sb');
+ if(st.sheet==='import'){sb.className='sheet';sb.innerHTML=importHTML();return}
+ if(st.sheet==='login'){sb.className='sheet';sb.innerHTML=loginHTML();return}
+ if(st.sheet==='kp'){sb.className='sheet';sb.innerHTML=kpHTML();return}
+ if(st.sheet==='restore'){sb.className='sheet';sb.innerHTML=restoreHTML();return}
+ if(st.sheet==='pkgOut'){sb.className='sheet';sb.innerHTML=pkgOutHTML();return}
+ if(st.sheet==='pkgIn'){sb.className='sheet';sb.innerHTML=pkgInHTML();return}
+ if(st.sheet==='img'){const n=notes[st.imgId];sb.className='sheet';sb.innerHTML=`<div class="sh-head"><b style="flex:1">Skjámynd</b><button class="icon x" data-act="closeImg" aria-label="Loka">×</button></div><div class="imgview" id="imgv">${n&&imgSrc(n)?`<img src="${esc(imgSrc(n))}" alt="Skjámynd" data-act="zoomImg">`:'Myndin fannst ekki.'}</div><p class="imghint">Ýttu á myndina til að sjá hana í fullri stærð</p>`;return}
+ const n=notes[st.open];if(!n)return closeSheet();
+ const items=n.items||[],open=items.filter(i=>!i.done),done=items.filter(i=>i.done);
+ sb.className='sheet c-'+(n.color||'none');
+ sb.innerHTML=`<div class="sh-head"><input id="edTitle" class="ed-title" placeholder="Titill" value="${esc(n.title)}" aria-label="Titill"><button class="icon ${n.pinned?'on':''}" data-act="pin" aria-label="${n.pinned?'Losa':'Festa'}" title="${n.pinned?'Losa':'Festa'}">${PIN}</button></div>
+ <div class="sh-body">${imgSrc(n)?`<img class="edimg" src="${esc(imgSrc(n))}" alt="Skjámynd" data-act="viewImg" data-id="${esc(n.id)}">`:''}${n.type==='list'
+  ?`<ul class="ed-list">${open.map(itemRow).join('')}</ul><div class="ed-add"><span class="plus">+</span><input id="edAdd" placeholder="Bæta við atriði" enterkeyhint="enter" aria-label="Bæta við atriði"></div>
+   ${done.length?`<button class="done-tog" data-act="toggleDone">${st.showDone?'▾':'▸'} ${done.length} kláruð atriði</button>${st.showDone?`<ul class="ed-list done">${done.map(itemRow).join('')}</ul><button class="link danger" data-act="clearDone">Eyða öllum kláruðum atriðum</button>`:''}`:''}`
+  :`<textarea id="edText" class="ed-text" placeholder="Minnisatriði…" aria-label="Texti">${esc(n.text)}</textarea>`}
+  <input id="edLabels" class="ed-labels" placeholder="Merki, aðskilin með kommu" value="${esc((n.labels||[]).join(', '))}" aria-label="Merki"></div>
+ <div class="sh-foot"><div class="swatches">${COLORS.map(c=>`<button class="sw c-${c}" data-act="color" data-v="${c}" aria-label="${CNAME[c]}" title="${CNAME[c]}" aria-pressed="${(n.color||'none')===c}"></button>`).join('')}</div>
+  <button class="sbtn" data-act="convert">${n.type==='list'?'Gera að texta':'Gera að lista'}</button>
+  <button class="sbtn" data-act="archive">${n.archived?'Úr safni':'Í safn'}</button>
+  <button class="sbtn danger" data-act="del">Eyða</button>
+  <button class="btn primary" data-act="close">Lokið</button></div>
+ <p class="stamp">${n.updated?'Breytt '+fmt(n.updated):'Nýr miði'}</p>`;
+ const ta=$('#edText');if(ta)autosize(ta);growAll(sb);
+ if(focus){const el=typeof focus==='string'?sb.querySelector(focus):null;if(el){el.focus();if(el.setSelectionRange)el.setSelectionRange(el.value.length,el.value.length)}}}
+function growAll(root){(root||document).querySelectorAll('textarea.it,textarea.ib').forEach(grow)}
+function grow(t){t.style.height='auto';t.style.height=t.scrollHeight+'px'}
+addEventListener('resize',()=>growAll());
+function autosize(t){t.style.height='auto';t.style.height=Math.max(200,t.scrollHeight)+'px'}
+function curNote(){return st.sheet==='note'?notes[st.open]:null}
+function findItem(n,el){const li=el.closest('li[data-iid]');return li&&(n.items||[]).find(i=>i.id===li.dataset.iid)}
+
+/* ---------- innflutningur ---------- */
+function importHTML(){
+ const any=imp.some(r=>r.sens);
+ return `<div class="sh-head"><h2 style="margin:6px 0;flex:1;font-size:20px">Flytja inn úr Google Keep</h2><button class="icon x" data-act="close" aria-label="Loka">×</button></div>
+ <div class="sh-body imp"><ol><li>Farðu á <a href="https://takeout.google.com/" target="_blank" rel="noopener">takeout.google.com</a>, smelltu á <b>Deselect all</b> og hakaðu aðeins við <b>Keep</b>.</li><li>Búðu til útflutninginn og sæktu .zip-skrána sem Google sendir.</li><li>Veldu skrána hér (eða .json-skrárnar úr Keep-möppunni).</li></ol>
+ <input type="file" id="impFile" accept=".zip,.json,application/zip,application/json" multiple aria-label="Veldu skrá">
+ <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="impDone" ${LS.get('impDone',true)?'checked':''} style="width:20px;height:20px"> Taka kláruð atriði með</label>
+ ${any&&!S().k?`<p class="hint">Sumir miðar líta út fyrir að vera viðkvæmir og verður sleppt. Opnaðu <b>Hólfið</b> fyrst ef þú vilt flytja þá beint í dulkóðaða hólfið.</p>`:''}
+ ${imp.length?`<div style="margin-top:10px">${imp.map((r,i)=>`<div class="irow"><div class="t"><b>${esc(r.n.title||'(án titils)')}</b><small>${r.n.type==='list'?`${r.n.items.length} atriði`:`${(r.n.text||'').length} stafir`}${r.n.archived?' · í safni':''}${r.dup?' · þegar inni':''}${r.sens?' · viðkvæmt':''}</small></div>
+  <select data-ri="${i}" aria-label="Aðgerð"><option value="import" ${r.act==='import'?'selected':''}>Flytja inn</option><option value="vault" ${r.act==='vault'?'selected':''} ${S().k?'':'disabled'}>Í hólfið</option><option value="skip" ${r.act==='skip'?'selected':''}>Sleppa</option></select></div>`).join('')}</div>`:''}
+ </div>
+ <div class="sh-foot"><span class="grow" id="impMsg" style="font-size:12px;color:var(--muted)"></span><button class="btn primary" data-act="impGo" ${imp.some(r=>r.act!=='skip')?'':'disabled'}>Flytja inn ${imp.filter(r=>r.act!=='skip').length||''}</button></div>`}
+function loadZip(){return window.JSZip?Promise.resolve(window.JSZip):new Promise((res,rej)=>{const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js';s.onload=()=>res(window.JSZip);s.onerror=()=>rej(new Error('zip'));document.head.appendChild(s)})}
+function parseKeep(o,key){
+ if(!o||typeof o!=='object'||o.isTrashed)return null;
+ if(o.textContent===undefined&&!Array.isArray(o.listContent))return null;
+ const isList=Array.isArray(o.listContent);
+ return{importKey:key,title:String(o.title||''),type:isList?'list':'text',text:String(o.textContent||''),
+  items:isList?o.listContent.map(i=>({id:nid(),text:String(i.text||''),done:!!i.isChecked})).filter(i=>i.text.trim()):[],
+  pinned:!!o.isPinned,archived:!!o.isArchived,color:KEEPC[o.color]||'none',labels:(o.labels||[]).map(l=>String(l.name||'')).filter(Boolean),
+  created:Math.round((o.createdTimestampUsec||0)/1000)||Date.now(),edited:Math.round((o.userEditedTimestampUsec||0)/1000)}}
+async function readFiles(files){
+ const out=[],msg=$('#impMsg');if(msg)msg.textContent='Les skrár…';
+ for(const f of files){
+  if(/\.zip$/i.test(f.name)){let JSZip;try{JSZip=await loadZip()}catch(e){toast('Þarf nettengingu til að lesa .zip. Prófaðu .json-skrárnar.');continue}
+   const z=await JSZip.loadAsync(f);
+   for(const [p,e] of Object.entries(z.files)){if(e.dir||!/\.json$/i.test(p))continue;try{const n=parseKeep(JSON.parse(await e.async('string')),p.split('/').pop());if(n)out.push(n)}catch(e){}}}
+  else if(/\.json$/i.test(f.name)){try{const n=parseKeep(JSON.parse(await f.text()),f.name);if(n)out.push(n)}catch(e){}}}
+ const have=new Set(Object.values(notes).map(n=>n.importKey).filter(Boolean));
+ imp=out.sort((a,b)=>(b.pinned-a.pinned)||(b.edited-a.edited)).map(n=>{const sens=SENS.test(n.title),dup=have.has(n.importKey);return{n,sens,dup,act:dup?'skip':sens?(S().k?'vault':'skip'):'import'}});
+ renderSheet();const m=$('#impMsg');if(m)m.textContent=imp.length?`${imp.length} miðar fundust`:'Engir Keep-miðar fundust í skránni'}
+async function doImport(){
+ const withDone=$('#impDone').checked;LS.set('impDone',withDone);let c=0,v=0;
+ for(const r of imp){
+  if(r.act==='skip')continue;const n=r.n;
+  const lines=n.type==='list'?n.items.filter(i=>withDone||!i.done).map(i=>i.text):n.text.split(/\r?\n/);
+  if(r.act==='vault'&&S().k){lines.map(s=>s.trim()).filter(Boolean).forEach(t=>S().entries.push({id:nid(),text:t,group:n.title||'Innflutt'}));v++;continue}
+  const x=blank(n.type);Object.assign(x,{title:n.title,text:n.text,items:withDone?n.items:n.items.filter(i=>!i.done),pinned:n.pinned,archived:n.archived,color:n.color,labels:n.labels,created:n.created,importKey:n.importKey});
+  touch(x);c++}
+ if(v)await saveVault();
+ imp=[];closeSheet();toast(`${c} miðar fluttir inn${v?`, ${v} í hólfið`:''}`)}
+
+/* ---------- atburðir ---------- */
+document.addEventListener('click',async e=>{
+ const b=e.target.closest('[data-act]');
+ if(!b){if(e.target.id==='ov')closeSheet();return}
+ const a=b.dataset.act,n=curNote();
+ if(a==='open')return openNote(b.dataset.id);
+ if(a==='tab'){st.view=b.dataset.v;st.vEdit=null;st.vChg=false;st.label='';LS.set('view',st.view);renderGrid();renderMain();return}
+ if(a==='ibDel'){const id=b.closest('li').dataset.id,old=JSON.parse(JSON.stringify(notes[id]));removeNote(id);renderGrid();
+  toast('Atriði eytt',{label:'Afturkalla',fn:()=>{notes[id]=old;touch(old);renderGrid()}});return}
+ if(a==='label'){st.label=b.dataset.v;renderGrid();return}
+ if(a==='copy')return copy(b.dataset.v);
+ if(a==='lock')return lockVault();
+ if(a==='close')return closeSheet();
+ if(a==='viewImg'){st.prevSheet=st.sheet==='note'?{open:st.open}:null;flushTyping();st.sheet='img';st.imgId=b.dataset.id;$('#ov').hidden=false;renderSheet();return}
+ if(a==='zoomImg'){const v=$('#imgv');const f=v.classList.toggle('full');$('.imghint').textContent=f?'Ýttu aftur til að sjá alla myndina':'Ýttu á myndina til að sjá hana í fullri stærð';v.scrollTop=0;return}
+ if(a==='closeImg'){const pv=st.prevSheet;st.prevSheet=null;if(pv&&notes[pv.open]){st.sheet='note';st.open=pv.open;renderSheet()}else{st.sheet=null;$('#ov').hidden=true}return}
+ if(a==='impGo')return doImport();
+ if(a==='vedit'){st.vEdit=b.closest('li').dataset.vid;renderMain();const i=$('.vedit');if(i)i.focus();return}
+ if(a==='vsave')return vSaveEdit();
+ if(a==='kFold'){const p=b.dataset.p;st.kOpen.has(p)?st.kOpen.delete(p):st.kOpen.add(p);renderMain();return}
+ if(a==='kItem'){const id=b.closest('li').dataset.vid;st.kItem=st.kItem===id?null:id;renderMain();return}
+ if(a==='vkind'){st.vKind=b.dataset.v;renderMain();const i=$('#vp1');if(i)i.focus();return}
+ if(a==='vchg'){st.vChg=!st.vChg;if(st.vChg)st.vKind=S().k&&S().k.kind==='pin'?'pw':'pin';renderMain();return}
+ if(a==='vcancel'){const e=S().entries.find(x=>x.id===st.vEdit);if(e&&isPw(e)&&!e.title&&!e.user&&!e.pass)S().entries.splice(S().entries.indexOf(e),1);st.vEdit=null;renderMain();return}
+ if(a==='vnewpw'){const e={id:nid(),title:'',user:'',pass:'',url:'',note:'',group:''};S().entries.push(e);st.vEdit=e.id;renderMain();const f=$('.vf');if(f)f.focus();return}
+ if(a==='vshow'){const id=b.closest('li').dataset.vid;S().show.has(id)?S().show.delete(id):S().show.add(id);renderMain();return}
+ if(a==='vcopy'){const e=S().entries.find(x=>x.id===b.closest('li').dataset.vid);if(e)copy(e[b.dataset.f]||'');return}
+ if(a==='pkgOut'||a==='pkgIn'){pkg=null;st.sheet=a;$('#ov').hidden=false;renderSheet();return}
+ if(a==='pkgMake')return pkgMake();
+ if(a==='pkgGen'){$('#pkPw').value=genPw();return}
+ if(a==='pkgCopy')return copy($('#pkOut').value);
+ if(a==='pkgRead')return pkgRead();
+ if(a==='cPaid'){const n=notes[b.closest('li').dataset.cid];if(n){n.paid=b.checked;n.paidAt=b.checked?Date.now():null;touch(n);renderGrid();if(b.checked)toast(`Merkt greitt: ${n.what}`,{label:'Afturkalla',fn:()=>{n.paid=false;n.paidAt=null;touch(n);renderGrid()}})}return}
+ if(a==='cEditOpen'){st.cEdit=b.closest('li').dataset.cid;document.activeElement&&document.activeElement.blur();renderMain();return}
+ if(a==='cCancel'){st.cEdit=null;document.activeElement&&document.activeElement.blur();renderMain();return}
+ if(a==='cTogPaid'){st.cShowPaid=!st.cShowPaid;renderMain();return}
+ if(a==='cDel'){const id=b.closest('li').dataset.cid,old=JSON.parse(JSON.stringify(notes[id]));removeNote(id);renderGrid();toast('Færslu eytt',{label:'Afturkalla',fn:()=>{notes[id]=old;touch(old);renderGrid()}});return}
+ if(a==='rsGo')return rsApply();
+ if(a==='kpOpen'){kp=null;st.sheet='kp';$('#ov').hidden=false;renderSheet();return}
+ if(a==='kpGo')return kpApply();
+ if(a==='pkDel'){try{await pkCol.doc(b.dataset.pid).delete();pkDocs=pkDocs.filter(x=>x.id!==b.dataset.pid);renderMain();toast('Pakka eytt')}catch(e){toast('Ekki tókst að eyða pakkanum')}return}
+ if(a==='pkgSend')return pkgSend();
+ if(a==='vdel'){const id=b.closest('li').dataset.vid,ix=S().entries.findIndex(x=>x.id===id);if(ix<0)return;const [old]=S().entries.splice(ix,1);await saveVault();renderMain();
+  toast('Atriði eytt',{label:'Afturkalla',fn:async()=>{if(!S().k)return;S().entries.splice(ix,0,old);await saveVault();renderMain()}});return}
+ if(!n)return;
+ flushTyping();
+ if(a==='pin'){n.pinned=!n.pinned;touch(n);renderSheet()}
+ else if(a==='color'){n.color=b.dataset.v;touch(n);renderSheet()}
+ else if(a==='toggleDone'){st.showDone=!st.showDone;renderSheet()}
+ else if(a==='clearDone'){const old=n.items.slice();n.items=n.items.filter(i=>!i.done);touch(n);renderSheet();toast('Kláruðum atriðum eytt',{label:'Afturkalla',fn:()=>{n.items=old;touch(n);if(st.open===n.id)renderSheet();renderGrid()}})}
+ else if(a==='rmItem'){const it=findItem(n,b);n.items=n.items.filter(i=>i!==it);touch(n);renderSheet()}
+ else if(a==='convert'){
+  if(n.type==='list'){n.text=n.items.map(i=>(i.done?'✓ ':'')+i.text).join('\n');n.items=[];n.type='text'}
+  else{n.items=n.text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(s=>({id:nid(),done:s.startsWith('✓ '),text:s.replace(/^✓ /,'')}));n.text='';n.type='list'}
+  touch(n);renderSheet()}
+ else if(a==='archive'){n.archived=!n.archived;touch(n);const t=n.archived?'Sett í safn':'Tekið úr safni';closeSheet();toast(t)}
+ else if(a==='del'){const copyN=JSON.parse(JSON.stringify(n));st.sheet=null;removeNote(n.id);closeSheet();
+  toast('Miða eytt',{label:'Afturkalla',fn:()=>{touch(copyN);renderGrid()}})}
+});
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!$('#ov').hidden){closeSheet();return}
+ if(e.key==='Enter'&&e.target.classList.contains('card')){openNote(e.target.dataset.id);return}
+ const n=curNote(),t=e.target;
+ if(t.classList.contains('vf')&&t.tagName==='INPUT'&&e.key==='Enter'){e.preventDefault();vSaveEdit();return}
+ if(t.classList.contains('vedit')){if(e.key==='Enter'){e.preventDefault();vSaveEdit()}else if(e.key==='Escape'){st.vEdit=null;renderMain()}return}
+ if(t.classList.contains('ib')&&e.key==='Enter'){e.preventDefault();t.blur();return}
+ if(!n)return;
+ if(t.id==='edAdd'&&e.key==='Enter'){e.preventDefault();const v=t.value.trim();if(!v)return;n.items.push({id:nid(),text:v,done:false});touch(n);renderSheet('#edAdd');return}
+ if(t.classList.contains('it')){
+  const it=findItem(n,t);if(!it)return;
+  if(e.key==='Enter'){e.preventDefault();const x={id:nid(),text:'',done:it.done};n.items.splice(n.items.indexOf(it)+1,0,x);flushTyping();touch(n);renderSheet(`li[data-iid="${x.id}"] .it`)}
+  else if(e.key==='Backspace'&&!t.value){e.preventDefault();const vis=n.items.filter(i=>i.done===it.done),k=vis.indexOf(it),prev=vis[k-1];n.items=n.items.filter(i=>i!==it);touch(n);renderSheet(prev?`li[data-iid="${prev.id}"] .it`:'#edAdd')}}
+});
+document.addEventListener('input',e=>{
+ const t=e.target;
+ if(t.id==='search'){st.q=t.value;renderMain();return}
+ if(t.classList.contains('pinin')&&/^\d{6}$/.test(t.value)){t.form.requestSubmit();return}
+ if(t.tagName==='TEXTAREA'&&(t.classList.contains('ib')||t.classList.contains('it')))grow(t);
+ if(t.classList.contains('ib')){const n=notes[t.closest('li').dataset.id];if(n){n.text=t.value;typed(n)}return}
+ const n=curNote();if(!n)return;
+ if(t.id==='edTitle')n.title=t.value;
+ else if(t.id==='edText'){n.text=t.value;autosize(t)}
+ else if(t.id==='edLabels')n.labels=t.value.split(',').map(s=>s.trim()).filter(Boolean);
+ else if(t.classList.contains('it')){const it=findItem(n,t);if(it)it.text=t.value}
+ else return;
+ typed(n)});
+document.addEventListener('change',e=>{
+ const t=e.target,n=curNote();
+ if(t.id==='qaTarget'){const v=t.value;
+  if(v==='new'||v==='newlist'){
+   if(!$('#qaText').value.trim()){t.value=st.target;newNote(v==='newlist'?'list':'text');return}
+   return}
+  st.target=v;LS.set('target2',v);return}
+ if(t.classList.contains('ibAct')&&t.value){fileInbox(t.closest('li').dataset.id,t.value);return}
+ if(t.id==='kpFile'){if(t.files.length)kpParse(t.files[0]);return}
+ if(t.classList.contains('kpG')){kp.sel[t.checked?'add':'delete'](t.dataset.g);const sc=$('#sb .sh-body').scrollTop;renderSheet();$('#sb .sh-body').scrollTop=sc;return}
+ if(t.id==='rsFile'){if(t.files.length)rsParse(t.files[0]);return}
+ if(t.id==='pkFile'){if(t.files.length)pkgParse(t.files[0]);return}
+ if(t.id==='impFile'){if(t.files.length)readFiles([...t.files]);return}
+ if(t.dataset.ri!==undefined){imp[+t.dataset.ri].act=t.value;const s=$('#sb .sh-body').scrollTop;renderSheet();$('#sb .sh-body').scrollTop=s;return}
+ if(n&&t.dataset.act==='check'){flushTyping();const it=findItem(n,t);if(it){it.done=t.checked;touch(n);renderSheet()}}});
+document.addEventListener('paste',e=>{
+ const imgs=[...((e.clipboardData&&e.clipboardData.items)||[])].filter(i=>i.kind==='file'&&/^image\//.test(i.type));
+ if(imgs.length){e.preventDefault();imgs.forEach(i=>addImage(i.getAsFile()));return}
+ const t=e.target,n=curNote();if(!n||t.id!=='edAdd')return;
+ const txt=(e.clipboardData||{}).getData?e.clipboardData.getData('text'):'';if(!txt||!/\n/.test(txt))return;
+ e.preventDefault();txt.split(/\r?\n/).map(s=>s.replace(/^[-*•☐☑✓\s]+/,'').trim()).filter(Boolean).forEach(s=>n.items.push({id:nid(),text:s,done:false}));touch(n);renderSheet('#edAdd')});
+document.addEventListener('submit',async e=>{
+ e.preventDefault();const f=e.target;
+ if(f.id==='qa'){submitQA();return}
+ if(f.id==='cAdd'){const v=cRead(f);if(!v.what)return;if(!v.date){toast('Dagsetning á að vera dd.mm.áá, t.d. 30.11.26');f.elements.date.focus();return}const n=blank('text');Object.assign(n,v,{credit:true,paid:false});touch(n);document.activeElement&&document.activeElement.blur();renderGrid();const w=$('#cAdd [name=what]');if(w)w.focus();toast(`Skráð: ${v.what}${v.amount?' · '+kr(v.amount):''}`);return}
+ if(f.id==='cEdit'){const n=notes[f.dataset.cid],v=cRead(f);if(!v.date){toast('Dagsetning á að vera dd.mm.áá, t.d. 30.11.26');f.elements.date.focus();return}if(n){Object.assign(n,v);touch(n)}st.cEdit=null;document.activeElement&&document.activeElement.blur();renderGrid();return}
+ if(f.id==='vCreate'){
+  const er=$('#vErr'),p1=checkKey(er);if(!p1)return;
+  er.textContent='Bý til hólf…';const salt=b64(crypto.getRandomValues(new Uint8Array(16)));
+  S().k={key:await derive(p1,salt),salt,kind:kk()};S().entries=[];await saveVault();bumpLock();
+  const code=$('#vCode')&&$('#vCode').value.trim();let ok=true;
+  if(code){ok=false;for(const pk of incoming())if(await importPk(pk,code)){ok=true;break}}
+  renderMain();renderTabs();if(!ok){const f=$('.pkin .pkerr');if(f)f.textContent='Hólfið er tilbúið, en kóðinn passaði ekki. Reyndu aftur hér.'}return}
+ if(f.id==='vChange'){
+  const er=$('#vErr'),p1=checkKey(er);if(!p1)return;er.textContent='Vista…';
+  const salt=b64(crypto.getRandomValues(new Uint8Array(16)));S().k={key:await derive(p1,salt),salt,kind:kk()};
+  await saveVault();st.vChg=false;renderMain();toast(kk()==='pin'?'Hólfið opnast nú með PIN-númerinu':S().name+' opnast nú með nýja lykilorðinu',null,4000);return}
+ if(f.classList.contains('pkin')){
+  const p=pkDocs.find(x=>x.id===f.dataset.pid),er=f.querySelector('.pkerr'),code=f.querySelector('.pkcode').value;if(!p||!code.trim())return;
+  er.textContent='Opna pakka…';if(await importPk(p,code))renderMain();else er.textContent='Kóðinn passar ekki.';return}
+ if(f.id==='vUnlock'){
+  const er=$('#vErr'),pw=$('#vp').value;er.textContent='Opna…';
+  try{const key=await derive(pw,S().blob.salt);S().entries=await decryptV(key,S().blob);S().k={key,salt:S().blob.salt,kind:S().blob.kind||'pw'};bumpLock();renderMain();renderTabs();if(st.sheet==='import')renderSheet()}
+  catch(x){const pin=S().id!=='keys'&&S().blob.kind==='pin';er.textContent=pin?'Rangt PIN-númer.':'Rangt lykilorð.';if(pin){$('#vp').value='';$('#vp').focus()}else $('#vp').select()}return}
+ if(f.id==='vAdd'){
+  const t=$('#vNew').value.trim(),g=$('#vGroup').value.trim();if(!t)return;LS.set('vgroup',g);
+  S().entries.push({id:nid(),text:t,group:g});await saveVault();renderMain();$('#vNew').focus();return}
+});
+function submitQA(){
+ const sel=$('#qaTarget').value,t=$('#qaText').value.trim();if(!t){if(sel==='new'||sel==='newlist'){$('#qaTarget').value=st.target;newNote(sel==='newlist'?'list':'text')}return}const tg=sel==='new'||sel==='newlist'?null:notes[st.target];
+ if(tg&&tg.type==='list'&&!tg.inbox){tg.items=tg.items||[];tg.items.push({id:nid(),text:t,done:false});touch(tg);toast(`Skráð á „${tg.title||'lista'}“`)}
+ else if(sel==='new'){const n=blank('text');n.text=t;touch(n);toast('Nýr miði skráður')}
+ else if(sel==='newlist'){$('#qaText').value='';$('#qaTarget').value=st.target;const n=blank('list');n.title=t;notes[n.id]=n;touch(n);renderGrid();openNote(n.id);$('#edAdd')&&$('#edAdd').focus();return}
+ else{const n=blank('text');n.text=t;n.inbox=true;touch(n);toast('Komið í Skyndi')}
+ $('#qaText').value='';$('#qaTarget').value=st.target;renderGrid();$('#qaText').focus()}
+async function fileInbox(id,how){
+ flushTyping();const n=notes[id];if(!n)return;const t=(n.text||'').trim();
+ if(how==='note'){n.inbox=false;touch(n);toast('Orðið að miða')}
+ else if(how==='list'){const ls=t.split(/\n/).map(x=>x.trim()).filter(Boolean);n.inbox=false;n.type='list';if(ls.length>1||n.img||n.imgLocal){n.title='';n.items=ls.map(x=>({id:nid(),text:x,done:false}))}else{n.title=t;n.items=[]}n.text='';touch(n);openNote(n.id);$('#edAdd')&&$('#edAdd').focus()}
+ else if(how==='vault'&&VS.vault.k){VS.vault.entries.push({id:nid(),text:t,group:'Úr Skyndi'});await saveVault(VS.vault);removeNote(id);toast('Fært í hólfið')}
+ else if(how.startsWith('to:')){const tg=notes[how.slice(3)];if(!tg)return;tg.items=tg.items||[];t.split(/\n/).map(x=>x.trim()).filter(Boolean).forEach(x=>tg.items.push({id:nid(),text:x,done:false}));touch(tg);removeNote(id);toast(`Fært á „${tg.title||'lista'}“`)}
+ renderGrid()}
+/* ---------- pakkar (lykilorð til annarra) ---------- */
+const PKHEAD='MINNISBANKI-PAKKI-1';
+function genPw(){const A='abcdefghjkmnpqrstuvwxyz23456789',r=crypto.getRandomValues(new Uint32Array(12));let o='';for(let i=0;i<12;i++){if(i&&i%4===0)o+='-';o+=A[r[i]%A.length]}return o}
+function parseCSV(t){const rows=[];let r=[],f='',q=false;
+ for(let i=0;i<t.length;i++){const c=t[i];
+  if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else if(c==='\\'&&t[i+1]==='"'){f+='"';i++}else f+=c}
+  else if(c==='"')q=true;else if(c===','){r.push(f);f=''}
+  else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=c}
+ if(f||r.length){r.push(f);rows.push(r)}return rows.filter(x=>x.some(y=>y.trim()))}
+function fromCSV(t){
+ const rows=parseCSV(t.replace(/^﻿/,''));if(rows.length<2)return [];
+ const h=rows[0].map(x=>x.trim().toLowerCase());
+ const H={title:['title','account','name'],user:['username','user name','login name','login','user'],pass:['password'],url:['url','web site','website'],note:['notes','comments','comment'],group:['group','groups']};
+ const ix={};for(const k in H)ix[k]=h.findIndex(x=>H[k].includes(x));
+ if(ix.pass<0)throw new Error('csv');
+ return rows.slice(1).map(r=>{const g=k=>ix[k]>=0?(r[ix[k]]||'').trim():'';return{title:g('title'),user:g('user'),pass:r[ix.pass]||'',url:g('url'),note:g('note'),group:g('group').replace(/^(Root|Rót)\/?/,'')}})}
+function fromXML(t){
+ const d=new DOMParser().parseFromString(t,'application/xml');if(d.querySelector('parsererror'))throw new Error('xml');
+ const out=[];
+ d.querySelectorAll('Entry').forEach(en=>{
+  if(en.parentElement&&en.parentElement.tagName==='History')return;
+  const path=[];let p=en.parentElement;while(p&&p.tagName==='Group'){const n=p.querySelector(':scope>Name');path.unshift(n?n.textContent:'');p=p.parentElement}
+  if(path.some(n=>/^(Recycle Bin|Ruslakarfa|Papierkorb)$/i.test(n)))return;
+  const S={};en.querySelectorAll(':scope>String').forEach(x=>{const k=x.querySelector('Key'),v=x.querySelector('Value');if(k)S[k.textContent]=v?v.textContent:''});
+  out.push({title:S.Title||'',user:S.UserName||'',pass:S.Password||'',url:S.URL||'',note:S.Notes||'',group:path.slice(1).join(' / ')})});
+ return out}
+async function pkgParse(f){
+ const er=$('#pkErr');try{const t=await f.text();let E=/^\s*</.test(t)?fromXML(t):fromCSV(t);
+  E=E.filter(e=>e.title||e.user||e.pass).map(e=>({...e,group:e.group||'Úr KeePass'}));
+  if(!E.length)throw new Error('empty');pkg={entries:E,pw:genPw()};renderSheet()}
+ catch(e){if(er)er.textContent='Gat ekki lesið skrána. Notaðu KeePass XML (2.x) eða CSV-útflutning.'}}
+async function pkgMake(){
+ const pw=$('#pkPw').value.trim(),er=$('#pkErr');if(pw.length<10){er.textContent='Lykilorðið þarf að vera minnst 10 stafir.';return}
+ er.textContent='Dulkóða…';
+ const salt=b64(crypto.getRandomValues(new Uint8Array(16))),iv=crypto.getRandomValues(new Uint8Array(12)),key=await derive(pw,salt);
+ const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(JSON.stringify({entries:pkg.entries})));
+ const body=b64(new TextEncoder().encode(JSON.stringify({v:1,salt,iv:b64(iv),ct:b64(ct),n:pkg.entries.length})));
+ pkg={out:PKHEAD+'\n'+body.replace(/(.{76})/g,'$1\n'),pw,n:pkg.entries.length,enc:{v:1,salt,iv:b64(iv),ct:b64(ct),n:pkg.entries.length}};renderSheet()}
+async function pkgSend(){
+ const to=$('#pkTo').value.trim(),from=$('#pkFrom').value.trim(),er=$('#pkErr');
+ if(!pkCol||!myUid){er.textContent='Ekki tengt gagnagrunni, notaðu „Afrita pakka“ í staðinn.';return}
+ LS.set('myName',from);er.textContent='Sendi…';
+ try{await pkCol.doc(nid()).set(Object.assign({},pkg.enc,{to,from,fromUid:myUid,created:Date.now()}));pkg.sent=to||'viðtakanda';renderSheet()}
+ catch(e){er.textContent=navigator.onLine?'Ekki tókst að senda pakkann.':'Þú ert ótengdur. Reyndu aftur þegar netið er komið.'}}
+async function pkgRead(){
+ const er=$('#piErr'),raw=$('#piText').value,pw=$('#piPw').value.trim();
+ try{const body=raw.replace(PKHEAD,'').replace(/\s+/g,'');const P=JSON.parse(new TextDecoder().decode(unb64(body)));
+  er.textContent='Opna pakka…';let E;
+  try{E=await decryptV(await derive(pw,P.salt),P)}catch(e){er.textContent='Rangt bráðabirgðalykilorð.';return}
+  E.forEach(e=>S().entries.push({id:nid(),title:e.title||'',user:e.user||'',pass:e.pass||'',url:e.url||'',note:e.note||'',group:e.group||'Innflutt'}));
+  await saveVault();st.sheet=null;$('#ov').hidden=true;renderMain();toast(E.length===1?'1 færsla komin í Hólfið':`${E.length} færslur komnar í Hólfið`,null,5000)}
+ catch(e){er.textContent='Þetta lítur ekki út eins og pakki úr Minnisbankanum. Afritaðu allan textann.'}}
+function pkgOutHTML(){
+ return `<div class="sh-head"><h2 style="margin:6px 0;flex:1;font-size:20px">Útbúa pakka fyrir annan</h2><button class="icon x" data-act="close" aria-label="Loka">×</button></div>
+ <div class="sh-body pk">${pkg&&pkg.out?`
+  <p><b>Pakkinn er tilbúinn</b> með ${pkg.n} færslum.</p>
+  ${pkg.sent?`<p class="hint"><b>Pakkinn bíður nú í Minnisbankanum.</b> ${esc(pkg.sent)} þarf bara að opna Hólfið, búa til sitt aðallykilorð og slá inn kóðann hér fyrir neðan. Pakkanum er eytt þegar hann hefur verið opnaður.</p>`
+  :pkCol?`<h3 style="margin:14px 0 4px;font-size:15px">Senda beint í Minnisbankann (auðveldast)</h3>
+  <p>Viðtakandinn þarf ekki að líma neitt, bara slá inn kóðann.</p>
+  <span class="rowf"><input id="pkTo" placeholder="Til hvers, t.d. Gestur" aria-label="Til hvers"><input id="pkFrom" placeholder="Frá" aria-label="Frá" value="${esc(LS.get('myName',''))}"></span>
+  <p><button class="btn primary" data-act="pkgSend">Senda pakka</button></p>`:''}
+  <details style="margin:10px 0"><summary>Eða senda pakkann sem texta</summary>
+  <label>Pakkinn<textarea id="pkOut" readonly rows="6">${esc(pkg.out)}</textarea></label>
+  <button class="sbtn" data-act="pkgCopy">Afrita pakka</button></details>
+  <p class="hint">Kóði: <b style="font-family:ui-monospace,Menlo,monospace;font-size:16px">${esc(pkg.pw)}</b><br>Segðu viðtakanda kóðann <b>í síma eða í eigin persónu</b>, ekki skriflega.</p>`
+ :`<p>Lykilorðin fara ekki í þitt Hólf. Þau eru dulkóðuð í pakka sem aðeins opnast með bráðabirgðalykilorði.</p>
+  <ol><li>Í KeePass: <b>File → Export</b> og veldu <b>KeePass XML (2.x)</b> (eða CSV). Í KeePassXC: <b>Database → Export → CSV</b>.</li><li>Veldu útfluttu skrána hér.</li><li><b>Eyddu útfluttu skránni strax á eftir</b>, hún er ódulkóðuð.</li></ol>
+  <input type="file" id="pkFile" accept=".xml,.csv,text/csv,text/xml,application/xml" aria-label="KeePass-skrá">
+  ${pkg&&pkg.entries?`<p><b>${pkg.entries.length} færslur fundust</b> (${[...new Set(pkg.entries.map(e=>e.group))].length} flokkar).</p>
+  <label>Bráðabirgðalykilorð<span class="rowf"><input id="pkPw" value="${esc(pkg.pw)}" autocomplete="off" spellcheck="false"><button class="sbtn" data-act="pkgGen" type="button">Nýtt</button></span></label>
+  <button class="btn primary" data-act="pkgMake">Búa til pakka</button>`:''}`}
+  <p class="err" id="pkErr"></p></div>`}
+function pkgInHTML(){
+ return `<div class="sh-head"><h2 style="margin:6px 0;flex:1;font-size:20px">Lesa inn pakka</h2><button class="icon x" data-act="close" aria-label="Loka">×</button></div>
+ <div class="sh-body pk"><p>Límdu inn allan pakkann sem þú fékkst sendan og sláðu inn bráðabirgðalykilorðið sem þér var sagt. Færslurnar bætast við Hólfið þitt og verða eftir það aðeins opnaðar með þínu eigin aðallykilorði.</p>
+  <label>Pakkinn<textarea id="piText" rows="6" placeholder="${PKHEAD}…" spellcheck="false"></textarea></label>
+  <label>Bráðabirgðalykilorð<input id="piPw" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+  <button class="btn primary" data-act="pkgRead">Lesa inn</button><p class="err" id="piErr"></p></div>`}
+/* ---------- skjámyndir ---------- */
+let assetsNs=null;const BUCKET='myndir';const imgCache={},uploading=new Set(),loadingLocal=new Set();
+const IDB={p:null,open(){return this.p||(this.p=new Promise((res,rej)=>{const r=indexedDB.open('mb1',1);r.onupgradeneeded=()=>r.result.createObjectStore('imgs');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)}))},
+ async run(mode,fn){const d=await this.open();return new Promise((res,rej)=>{const t=d.transaction('imgs',mode),r=fn(t.objectStore('imgs'));t.oncomplete=()=>res(r&&r.result);t.onerror=()=>rej(t.error)})},
+ put(k,v){return this.run('readwrite',s=>s.put(v,k)).catch(()=>{})},get(k){return this.run('readonly',s=>s.get(k)).catch(()=>null)},del(k){return this.run('readwrite',s=>s.delete(k)).catch(()=>{})}};
+function imgSrc(n){if(imgCache[n.id])return imgCache[n.id];if(n.imgLocal||(n.img&&n.img.includes('/')))loadLocal(n);return null}
+function imgTag(n,cls){const s=imgSrc(n);return s?`<img class="${cls}" src="${esc(s)}" alt="Skjámynd" loading="lazy">`:''}
+async function loadLocal(n){if(loadingLocal.has(n.id))return;loadingLocal.add(n.id);
+ let b=await IDB.get(n.id);
+ if(!b&&n.img&&n.img.includes('/')&&sb&&uid&&navigator.onLine){try{const r=await sb.storage.from(BUCKET).download(n.img);if(!r.error&&r.data){b=r.data;await IDB.put(n.id,b)}}catch(e){}}
+ if(b){imgCache[n.id]=URL.createObjectURL(b);renderMain();if(st.sheet)renderSheet()}else setTimeout(()=>loadingLocal.delete(n.id),15000)}
+async function shrink(file){
+ const bm=await createImageBitmap(file),M=2000,k=Math.min(1,M/Math.max(bm.width,bm.height));
+ const c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);
+ const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bm,0,0,c.width,c.height);
+ return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('toBlob')),'image/jpeg',0.86))}
+async function addImage(file){
+ if(!file||!/^image\//.test(file.type||''))return;
+ let blob;try{blob=await shrink(file)}catch(e){blob=file}
+ const n=blank('text');n.inbox=true;n.imgLocal=n.id;n.created=Date.now();
+ await IDB.put(n.id,blob);imgCache[n.id]=URL.createObjectURL(blob);
+ touch(n);st.view='inbox';LS.set('view','inbox');renderGrid();window.scrollTo({top:0});toast('Skjámynd komin í Skyndi');
+ uploadPending()}
+async function getBlob(n){const b=await IDB.get(n.id);if(b)return b;if(n.img&&n.img.includes('/')&&sb&&uid){try{const r=await sb.storage.from(BUCKET).download(n.img);if(!r.error)return r.data}catch(e){}}return null}
+async function uploadPending(){
+ if(!sb||!uid||!navigator.onLine)return;
+ for(const n of Object.values(notes)){
+  if(!n.imgLocal||uploading.has(n.id))continue;const blob=await IDB.get(n.id);if(!blob)continue;
+  uploading.add(n.id);
+  try{const path=uid+'/'+n.id+'.jpg';const r=await sb.storage.from(BUCKET).upload(path,blob,{upsert:true,contentType:blob.type||'image/jpeg'});if(r.error)throw r.error;const cur=notes[n.id];
+   if(cur){cur.img=path;delete cur.imgLocal;touch(cur)}else{sb.storage.from(BUCKET).remove([path]).catch(()=>{})}}
+  catch(e){console.warn('upload',e);if(e&&(e.code==='too_large'||e.code==='quota_or_state'))toast('Ekki tókst að vista myndina í skýinu, hún er geymd á þessu tæki')}
+  finally{uploading.delete(n.id)}}
+ renderMain()}
+async function cleanImg(o){
+ if(notes[o.id])return;
+ if(o.imgLocal)IDB.del(o.id);
+ if(o.img&&o.img.includes('/')&&sb&&uid&&!Object.values(notes).some(x=>x.img===o.img))sb.storage.from(BUCKET).remove([o.img]).catch(()=>{})}
+$('#imgBtn').onclick=()=>$('#imgFile').click();
+$('#imgFile').onchange=e=>{[...e.target.files].forEach(addImage);e.target.value=''};
+document.addEventListener('dragover',e=>{if(e.dataTransfer&&[...e.dataTransfer.types].includes('Files')){e.preventDefault();document.body.classList.add('drop')}});
+document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drop')});
+document.addEventListener('drop',e=>{document.body.classList.remove('drop');const fs=[...((e.dataTransfer&&e.dataTransfer.files)||[])].filter(f=>/^image\//.test(f.type));if(fs.length){e.preventDefault();fs.forEach(addImage)}});
+async function initImg(){}
+async function vSaveEdit(){
+ const li=$('li.pwedit');
+ if(li){const e=S().entries.find(x=>x.id===li.dataset.vid);if(e){li.querySelectorAll('.vf').forEach(f=>{e[f.dataset.f]=f.value.trim()});
+  if(!e.title&&!e.user&&!e.pass&&!e.url&&!e.note)S().entries.splice(S().entries.indexOf(e),1);await saveVault()}st.vEdit=null;renderMain();return}
+ const i=$('.vedit');if(!i)return;const id=i.closest('li').dataset.vid,e=S().entries.find(x=>x.id===id);
+ if(e&&i.value.trim()&&i.value!==e.text){e.text=i.value.trim();await saveVault()}st.vEdit=null;renderMain()}
+function newNote(type){const n=blank(type);notes[n.id]=n;openNote(n.id);$('#edTitle').focus()}
+let dl=null,rs=null,kp=null;
+const kpTop=e=>(e.group||'Án flokks').split(' / ')[0];
+const kpKey=e=>[e.title,e.user,e.pass].join('\u0001');
+async function kpParse(f){
+ const er=$('#kpErr');
+ try{const t=await f.text();let E=/^\s*</.test(t)?fromXML(t):fromCSV(t);
+  E=E.filter(e=>e.title||e.user||e.pass);if(!E.length)throw 0;
+  const have=new Set((VS.keys.entries||[]).map(kpKey));
+  const groups={};E.forEach(e=>{const g=kpTop(e);groups[g]=(groups[g]||0)+1});
+  kp={E,groups,sel:new Set(Object.keys(groups)),have};renderSheet()}
+ catch(e){if(er)er.textContent='Gat ekki lesið skrána. Notaðu KeePass XML (2.x) eða CSV-útflutning.'}}
+function kpHTML(){
+ const pick=kp?kp.E.filter(e=>kp.sel.has(kpTop(e))):[],dup=pick.filter(e=>kp.have.has(kpKey(e))).length,n=pick.length-dup;
+ return `<div class="sh-head"><h2 style="margin:6px 0;flex:1;font-size:20px">Lesa inn úr KeePass</h2><button class="icon x" data-act="close" aria-label="Loka">×</button></div>
+ <div class="sh-body pk">${!kp?`<p>Veldu útflutninginn úr KeePass: <b>KeePass XML (2.x)</b> eða CSV. Skráin er lesin hér á tækinu og lykilorðin fara dulkóðuð í Lykla.</p>
+  <input type="file" id="kpFile" accept=".xml,.csv,text/xml,application/xml,text/csv" aria-label="KeePass-skrá">`
+ :`<p><b>${kp.E.length} færslur</b> fundust. Taktu hak af flokkum sem eiga ekki að fara inn:</p>
+  <div class="kpg">${Object.entries(kp.groups).sort((a,b)=>a[0].localeCompare(b[0],'is')).map(([g,c])=>`<label><input type="checkbox" class="kpG" data-g="${esc(g)}" ${kp.sel.has(g)?'checked':''}> ${esc(g)} <small>${c}</small></label>`).join('')}</div>
+  ${dup?`<p class="note">${dup} ${dup===1?'færsla er':'færslur eru'} þegar í Lyklum og ${dup===1?'verður sleppt':'verður sleppt'}.</p>`:''}
+  <p><button class="btn primary" data-act="kpGo" ${n?'':'disabled'}>Bæta ${n} ${n===1?'færslu':'færslum'} við Lykla</button></p>`}
+  <p class="err" id="kpErr"></p></div>`}
+async function kpApply(){
+ const V=VS.keys;if(!V.k||!kp)return;
+ const pick=kp.E.filter(e=>kp.sel.has(kpTop(e))&&!kp.have.has(kpKey(e)));
+ pick.forEach(e=>V.entries.push({id:nid(),title:e.title||'',user:e.user||'',pass:e.pass||'',url:e.url||'',note:e.note||'',group:e.group||'Úr KeePass'}));
+ await saveVault(V);const size=JSON.stringify(V.blob).length;
+ kp=null;closeSheet();st.view='keys';renderGrid();renderMain();
+ if(size>240000)toast(`Lyklar eru orðnir mjög stórir (${Math.round(size/1024)} KB) og gætu ekki samstillst. Láttu mig vita.`,null,10000);
+ else toast(`${pick.length} ${pick.length===1?'færsla komin':'færslur komnar'} í Lykla. Mundu að eyða KeePass-skránni.`,null,8000)}
+$('#restoreBtn').onclick=()=>{rs=null;st.sheet='restore';$('#ov').hidden=false;renderSheet()};
+const fmtD=t=>t?new Date(t).toLocaleString('is-IS',{day:'numeric',month:'short',year:'numeric',hour:'2-digit',minute:'2-digit'}):'óþekkt';
+async function rsParse(f){
+ const er=$('#rsErr');
+ try{const B=JSON.parse(await f.text());if(!B||B.app!=='Minnisbankinn'||!Array.isArray(B.notes))throw 0;
+  const N=B.notes.filter(n=>n&&typeof n.id==='string'&&/^[\w.~:@+-]{1,100}$/.test(n.id));
+  let add=0,newer=0,same=0;N.forEach(n=>{const c=notes[n.id];if(!c)add++;else if((n.updated||0)>(c.updated||0))newer++;else same++});
+  const vs=['vault','keys'].map(id=>{const b=B[id==='vault'?'vaultEncrypted':'keysEncrypted'];const cur=VS[id].blob;
+   return {id,b:b&&b.ct&&b.salt&&b.iv?b:null,state:!b?'none':!cur?'missing':cur.updated===b.updated?'same':'diff'}});
+  rs={B,N,add,newer,same,vs,exported:B.exported};renderSheet()}
+ catch(e){if(er)er.textContent='Þetta er ekki öryggisafrit úr Minnisbankanum.'}}
+function restoreHTML(){
+ return `<div class="sh-head"><h2 style="margin:6px 0;flex:1;font-size:20px">Lesa inn öryggisafrit</h2><button class="icon x" data-act="close" aria-label="Loka">×</button></div>
+ <div class="sh-body pk">${!rs?`<p>Veldu öryggisafrit (.json) sem þú vistaðir úr Minnisbankanum. Ekkert sem þú átt núna er yfirskrifað nema það sem er nýrra í afritinu.</p>
+  <input type="file" id="rsFile" accept=".json,application/json" aria-label="Öryggisafrit">`
+ :`<p><b>Afrit frá ${esc(fmtD(Date.parse(rs.exported)))}</b></p>
+  <ul style="margin:6px 0 12px;padding-left:20px">
+   <li>${rs.add===1?'1 miði sem vantar núna verður settur inn':rs.add+' miðar sem vantar núna verða settir inn'}</li>
+   <li>${rs.newer===1?'1 miði er nýrri í afritinu og verður uppfærður':rs.newer+' miðar eru nýrri í afritinu og verða uppfærðir'}</li>
+   <li>${rs.same===1?'1 miði er þegar eins eða nýrri hjá þér og helst óbreyttur':rs.same+' miðar eru þegar eins eða nýrri hjá þér og haldast óbreyttir'}</li></ul>
+  ${rs.vs.map(v=>{const nm=VS[v.id].name;
+   if(v.state==='none'||v.state==='same')return '';
+   if(v.state==='missing')return `<p>${nm} úr afritinu verður sett inn. Það opnast með ${v.id==='vault'?'lyklinum':'aðallykilorðinu'} sem gilti þá.</p>`;
+   return `<label style="display:flex;gap:10px;align-items:flex-start;font-weight:500"><input type="checkbox" class="rsV" data-v="${v.id}" style="width:20px;height:20px;margin-top:2px;flex:none"> <span>Skipta út núverandi <b>${v.id==='vault'?'Hólfi':'Lyklum'}</b> fyrir útgáfuna í afritinu (${esc(fmtD(v.b.updated))}). Það sem hefur bæst við síðan tapast, og ${nm} opnast þá með ${v.id==='vault'?'lyklinum':'aðallykilorðinu'} sem gilti þá.</span></label>`}).join('')}
+  <p style="margin-top:14px"><button class="btn primary" data-act="rsGo">Lesa inn</button></p>`}
+ <p class="err" id="rsErr"></p></div>`}
+function rsApply(){
+ if(!rs)return;let c=0;
+ const imgs=[];
+ rs.N.forEach(n=>{const cur=notes[n.id];if(!cur||(n.updated||0)>(cur.updated||0)){const x=JSON.parse(JSON.stringify(n));
+  if(x.imgData){imgs.push([x.id,x.imgData]);delete x.imgData;if(!(cur&&cur.img&&cur.img===x.img)){delete x.img;x.imgLocal=x.id}}
+  notes[n.id]=x;pending[n.id]='set';c++}});
+ (async()=>{for(const [id,u] of imgs){try{const m=/^data:([^;,]+);base64,(.*)$/.exec(u);if(!m)continue;const b=new Blob([unb64(m[2])],{type:m[1]});await IDB.put(id,b);imgCache[id]=URL.createObjectURL(b)}catch(e){}}if(imgs.length){renderMain();uploadPending()}})();
+ persist();schedFlush(300);
+ const chosen=[...document.querySelectorAll('.rsV:checked')].map(x=>x.dataset.v);let v=0;
+ const done=[];rs.vs.forEach(x=>{if(x.state==='missing'||(x.state==='diff'&&chosen.includes(x.id))){const V=VS[x.id];V.blob=JSON.parse(JSON.stringify(x.b));V.blob.updated=Date.now();
+  LS.set(V.id,V.blob);V.pending=true;LS.set(V.id+'Pending',true);lockVault(V);v++;done.push(x.id)}});
+ schedFlush(300);rs=null;closeSheet();renderGrid();renderStatus();
+ toast(`${c} ${c===1?'miði lesinn':'miðar lesnir'} inn${v===2?'. Hólfið og Lyklar endurheimt':done[0]==='vault'?'. Hólfið endurheimt':done[0]==='keys'?'. Lyklar endurheimtir':''}`,null,5000)}
+const toDataURL=b=>new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(b)});
+$('#backupBtn').onclick=async()=>{
+ const d=new Date(),day=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ const N=JSON.parse(JSON.stringify(Object.values(notes)));let miss=0;
+ if(N.some(n=>n.img||n.imgLocal))toast('Tek saman myndir…');
+ for(const n of N){if(!(n.img||n.imgLocal))continue;try{const b=await getBlob(n);if(b)n.imgData=await toDataURL(b);else miss++}catch(e){miss++}}
+ const data=JSON.stringify({app:'Minnisbankinn',format:2,exported:d.toISOString(),notes:N,vaultEncrypted:VS.vault.blob,keysEncrypted:VS.keys.blob},null,1);
+ if(miss)toast(`${miss} ${miss===1?'mynd náðist':'myndir náðust'} ekki í afritið`,null,4000);
+ const fname='minnisbankinn-'+day+'.json',file=new File([data],fname,{type:'application/json'});
+ try{if(/iPhone|iPad|Android/i.test(navigator.userAgent)&&navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:fname});return}}catch(e){if(e&&e.name==='AbortError')return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(file);a.download=fname;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},2000);toast('Öryggisafrit vistað')};
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'){flushTyping();persist();flush()}});
+
+/* ---------- ræsing ---------- */
+/* ---------- Supabase: innskráning og samstilling ---------- */
+const SB_URL='https://mvuduugalwhknyryomvh.supabase.co',SB_KEY='sb_publishable_paqXDX6ZfjqQrmzde2z96g_vILFrkDr';
+let sb=null,uid=null,pulling=false,pullT=null,authMode='in',recovery=false;
+function mkCol(){return{doc:id=>({
+ set:async d=>{const{error}=await sb.from('notes').upsert({id,user_id:uid,data:d,updated:d.updated||Date.now()});if(error)throw error},
+ delete:async()=>{const{error}=await sb.from('notes').delete().eq('user_id',uid).eq('id',id);if(error)throw error}})}}
+function mkRef(vid){return{set:async b=>{const{error}=await sb.from('vaults').upsert({id:vid,user_id:uid,blob:b,updated:b.updated||Date.now()});if(error)throw error}}}
+async function pull(){
+ if(!sb||!uid||pulling||!navigator.onLine)return;pulling=true;
+ try{
+  if(Object.keys(pending).length||VS.vault.pending||VS.keys.pending)await flush();
+  let rows=[],from=0;
+  for(;;){const{data,error}=await sb.from('notes').select('id,data').order('id').range(from,from+999);if(error)throw error;rows=rows.concat(data);if(data.length<1000)break;from+=1000}
+  remoteOk=true;timedOut=false;
+  applyRemote({docs:rows.map(r=>({id:r.id,data:()=>r.data})),metadata:{fromCache:false}});
+  const{data:vd,error:ve}=await sb.from('vaults').select('id,blob');if(ve)throw ve;
+  for(const V of Object.values(VS)){const r=vd.find(x=>x.id===V.id);await applyVault(V,{exists:!!r,data:()=>r?r.blob:undefined})}
+  uploadPending();
+ }catch(e){console.warn('pull',e);timedOut=true}
+ finally{pulling=false;renderStatus()}}
+function wipeLocal(){
+ notes={};pending={};persist();
+ for(const V of Object.values(VS)){V.blob=null;V.pending=false;V.k=null;V.entries=null;LS.set(V.id,null);LS.set(V.id+'Pending',false)}
+ try{indexedDB.deleteDatabase('mb1');IDB.p=null}catch(e){}
+ for(const k in imgCache)delete imgCache[k];loadingLocal.clear()}
+function onSession(session){
+ const u=session&&session.user;
+ if(u){
+  const owner=LS.get('owner',null);
+  if(owner&&owner!==u.id)wipeLocal();
+  LS.set('owner',u.id);uid=u.id;col=mkCol();VS.vault.ref=mkRef('vault');VS.keys.ref=mkRef('keys');
+  $('#acct').textContent=u.email||'';$('#logoutBtn').hidden=false;
+  if(st.sheet==='login'){st.sheet=null;$('#ov').hidden=true}
+  pull();
+ }else{
+  uid=null;col=null;VS.vault.ref=null;VS.keys.ref=null;remoteOk=false;
+  $('#acct').textContent='';$('#logoutBtn').hidden=true;
+  if(navigator.onLine)showLogin();
+ }
+ renderAll()}
+function showLogin(msg){st.sheet='login';$('#ov').hidden=false;renderSheet();if(msg){const m=$('#lgMsg');if(m)m.textContent=msg}}
+function loginHTML(){
+ if(recovery)return `<div class="sh-head"><h2 style="margin:6px 0;flex:1;font-size:20px">Nýtt lykilorð</h2></div>
+  <form class="sh-body pk" id="lgNew"><label>Nýtt lykilorð (minnst 8 stafir)<input type="password" id="lgP1" autocomplete="new-password" required></label>
+  <button class="btn primary">Vista lykilorð</button><p class="err" id="lgMsg"></p></form>`;
+ const up=authMode==='up',fg=authMode==='forgot';
+ return `<div class="sh-head"><h2 style="margin:6px 0;flex:1;font-size:20px">${up?'Búa til aðgang':fg?'Gleymt lykilorð':'Skrá inn'}</h2>${LS.get('owner',null)?'<button class="icon x" data-act="lgClose" aria-label="Loka">×</button>':''}</div>
+ <form class="sh-body pk" id="lgForm">
+  <p>${up?'Aðgangurinn geymir og samstillir Minnisbankann milli tækjanna þinna.':fg?'Við sendum þér hlekk til að velja nýtt lykilorð.':'Skráðu þig inn til að samstilla Minnisbankann milli tækja. Þú þarft bara að gera það einu sinni á hverju tæki.'}</p>
+  <label>Netfang<input type="email" id="lgE" autocomplete="email" required value="${esc(LS.get('lastEmail',''))}"></label>
+  ${fg?'':`<label>Lykilorð${up?' (minnst 8 stafir)':''}<input type="password" id="lgP" autocomplete="${up?'new-password':'current-password'}" required></label>`}
+  <button class="btn primary">${up?'Búa til aðgang':fg?'Senda hlekk':'Skrá inn'}</button>
+  <p class="err" id="lgMsg"></p>
+  <p style="display:flex;gap:14px;flex-wrap:wrap">${up||fg?'<button type="button" class="link" data-act="lgIn">Ég á aðgang – skrá inn</button>':'<button type="button" class="link" data-act="lgUp">Búa til aðgang</button><button type="button" class="link" data-act="lgForgot">Gleymt lykilorð</button>'}</p>
+ </form>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b)return;const a=b.dataset.act;
+ if(a==='lgUp'||a==='lgIn'||a==='lgForgot'){authMode=a==='lgUp'?'up':a==='lgForgot'?'forgot':'in';renderSheet()}
+ if(a==='lgClose'){st.sheet=null;$('#ov').hidden=true}});
+document.addEventListener('submit',async e=>{const f=e.target;if(f.id!=='lgForm'&&f.id!=='lgNew')return;e.preventDefault();
+ const m=$('#lgMsg');m.textContent='Augnablik…';
+ if(f.id==='lgNew'){const p=$('#lgP1').value;if(p.length<8){m.textContent='Lykilorðið þarf að vera minnst 8 stafir.';return}
+  const{error}=await sb.auth.updateUser({password:p});if(error){m.textContent='Tókst ekki: '+error.message;return}
+  recovery=false;st.sheet=null;$('#ov').hidden=true;toast('Nýja lykilorðið er komið');return}
+ const em=$('#lgE').value.trim(),pw=$('#lgP')?$('#lgP').value:'';LS.set('lastEmail',em);
+ try{
+  if(authMode==='forgot'){const{error}=await sb.auth.resetPasswordForEmail(em,{redirectTo:location.origin+location.pathname});if(error)throw error;m.textContent='Hlekkur sendur ef netfangið er skráð. Opnaðu póstinn í þessu tæki.';return}
+  if(authMode==='up'){if(pw.length<8){m.textContent='Lykilorðið þarf að vera minnst 8 stafir.';return}
+   const{data,error}=await sb.auth.signUp({email:em,password:pw,options:{emailRedirectTo:location.origin+location.pathname}});if(error)throw error;
+   if(!data.session){m.textContent='Staðfestingarpóstur sendur á '+em+'. Smelltu á hlekkinn í honum og skráðu þig svo inn hér.';authMode='in';setTimeout(()=>{renderSheet();const x=$('#lgMsg');if(x)x.textContent='Staðfestu netfangið úr póstinum og skráðu þig svo inn.'},2500)}
+   return}
+  const{error}=await sb.auth.signInWithPassword({email:em,password:pw});if(error)throw error;
+ }catch(err){const t=String(err&&err.message||err);
+  m.textContent=/Invalid login/i.test(t)?'Rangt netfang eða lykilorð.':/not confirmed/i.test(t)?'Netfangið er óstaðfest. Smelltu á hlekkinn í staðfestingarpóstinum.':/Signups not allowed/i.test(t)?'Ekki er hægt að búa til nýja aðganga.':/rate limit/i.test(t)?'Of margar tilraunir. Bíddu aðeins.':'Tókst ekki: '+t}});
+$('#logoutBtn').onclick=async()=>{
+ if(Object.keys(pending).length||VS.vault.pending||VS.keys.pending){await flush();if(Object.keys(pending).length||VS.vault.pending||VS.keys.pending){toast('Það eru breytingar sem hafa ekki samstillst. Tengstu netinu fyrst.',null,5000);return}}
+ await sb.auth.signOut();wipeLocal();LS.set('owner',null);renderAll();showLogin()};
+async function init(){
+ renderAll();
+ if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(e=>console.warn('sw',e));
+ dbTried=true;
+ if(!window.supabase){renderStatus();return}
+ sb=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+ sb.auth.onAuthStateChange((ev,session)=>{
+  if(ev==='PASSWORD_RECOVERY'){recovery=true;showLogin();return}
+  if(ev==='INITIAL_SESSION'||ev==='SIGNED_IN'||ev==='SIGNED_OUT')setTimeout(()=>onSession(session),0);
+ });
+ addEventListener('online',()=>pull());
+ document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')pull()});
+ setInterval(()=>{if(document.visibilityState==='visible')pull()},30000);
+ renderStatus()}
+init();
+}
+</script>
+</body>
+</html>
