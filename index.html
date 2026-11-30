@@ -105,6 +105,13 @@ h2.sec{font-size:11px;font-weight:700;color:var(--muted);margin:6px 0 10px}
 .empty{max-width:520px;padding:40px 0;color:var(--muted)}.empty b{color:var(--ink);display:block;font-size:18px;margin-bottom:6px}
 .foot{padding-bottom:calc(40px + env(safe-area-inset-bottom)) !important;padding-bottom:40px;color:var(--muted);font-size:12px;display:flex;gap:10px;flex-wrap:wrap;align-items:center;border-top:1px solid var(--line);padding-top:18px}
 .foot p{flex-basis:100%;margin:4px 0 0}
+.setv{padding-top:8px}
+.sbox{border:1px solid var(--line);border-radius:14px;padding:16px 18px;margin:14px 0}
+.sbox h2{font-size:15px;margin:0 0 6px}
+.sbox p{margin:0 0 12px;color:var(--muted);line-height:1.5}
+.sbox p:last-child{margin-bottom:0}
+.sbtns{display:flex;gap:8px;flex-wrap:wrap}
+.endpad{height:calc(40px + env(safe-area-inset-bottom))}
 .overlay{position:fixed;inset:0;background:#0007;display:flex;align-items:center;justify-content:center;padding:20px;z-index:10}
 .overlay[hidden]{display:none}
 .sheet{padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom);background:var(--card);color:var(--ink);width:min(640px,100%);max-height:calc(100vh - 40px);border-radius:18px;display:flex;flex-direction:column;box-shadow:0 20px 60px #0006;overflow:hidden}
@@ -263,12 +270,20 @@ h2.sec{font-size:11px;font-weight:700;color:var(--muted);margin:6px 0 10px}
 <nav class="tabs wrap" id="tabs" role="tablist"></nav>
 <div id="labels" class="wrap chips"></div>
 <main class="wrap" id="main"></main>
-<footer class="wrap foot">
- <button class="sbtn" id="backupBtn" type="button">Vista öryggisafrit</button>
- <button class="sbtn" id="restoreBtn" type="button">Lesa inn öryggisafrit</button>
- <span style="flex:1"></span><span id="acct" style="font-size:12px"></span><button class="sbtn" id="logoutBtn" type="button" hidden>Skrá út</button>
- <p>Allt vistast fyrst á tækinu og samstillist við reikninginn þinn þegar netið er til staðar. Miðarnir eru aðeins sýnilegir þér.</p>
-</footer>
+<section class="wrap setv" id="setv" hidden>
+ <div class="sbox"><h2>Reikningur</h2>
+  <p id="acctLine">Innskráður sem <b id="acct"></b></p>
+  <div class="sbtns"><button class="btn ghost" id="logoutBtn" type="button" hidden>Skrá út</button></div>
+ </div>
+ <div class="sbox"><h2>Öryggisafrit</h2>
+  <p>Vistar alla miða, Inneign, myndir og dulkóðað Hólf og Lykla í eina skrá. Gott að gera reglulega og geyma skrána á öruggum stað.</p>
+  <div class="sbtns"><button class="btn ghost" id="backupBtn" type="button">Vista öryggisafrit</button><button class="btn ghost" id="restoreBtn" type="button">Lesa inn öryggisafrit</button></div>
+ </div>
+ <div class="sbox"><h2>Um Minnisbankann</h2>
+  <p>Allt vistast fyrst á tækinu og samstillist við reikninginn þinn þegar netið er til staðar. Gögnin eru aðeins sýnileg þér. Hólfið og Lyklar eru dulkóðuð á tækinu áður en þau fara á netið.</p>
+ </div>
+</section>
+<div class="endpad"></div>
 <div id="ov" class="overlay" hidden><div class="sheet" role="dialog" aria-modal="true" id="sb"></div></div>
 <div id="toast" class="toast" hidden role="status"></div>
 
@@ -392,10 +407,10 @@ function cardHTML(n){
  return `<article class="card c-${esc(n.color||'none')}" data-act="open" data-id="${esc(n.id)}" tabindex="0">${n.pinned?`<span class="pin">${PIN}</span>`:''}${imgTag(n,'cimg')}${n.title?`<h3>${esc(n.title)}</h3>`:''}${body}${(n.labels||[]).length?`<div class="lbls">${n.labels.map(l=>`<span>${esc(l)}</span>`).join('')}</div>`:''}</article>`}
 function renderTabs(){
  const all=Object.values(notes).filter(n=>!n.credit),a=all.filter(n=>!n.inbox),ci=all.length-a.length,cc=Object.values(notes).filter(n=>n.credit&&!n.paid).length,cn=a.filter(n=>!n.archived).length,ca=a.length-cn;
- const T=[['inbox','Skyndi',ci],['notes','Tékk',cn],['vault','Hólfið',PK_ON&&incoming().length?'●':''],['keys','Lyklar',''],['credit','Inneign',cc],['archive','Safn',ca]];
+ const T=[['inbox','Skyndi',ci],['notes','Tékk',cn],['vault','Hólfið',PK_ON&&incoming().length?'●':''],['keys','Lyklar',''],['credit','Inneign',cc],['archive','Safn',ca],['settings','Stilla','']];
  $('#tabs').innerHTML=T.map(([v,l,c])=>`<button role="tab" data-act="tab" data-v="${v}" aria-selected="${st.view===v}">${l}${c!==''?`<small>${c}</small>`:''}</button>`).join('')}
 function renderLabels(){
- if(st.view==='vault'||st.view==='keys'||st.view==='inbox'||st.view==='credit'){$('#labels').innerHTML='';return}
+ if(st.view==='vault'||st.view==='keys'||st.view==='inbox'||st.view==='credit'||st.view==='settings'){$('#labels').innerHTML='';return}
  const L=[...new Set(Object.values(notes).filter(n=>!n.credit).flatMap(n=>n.labels||[]))].sort((a,b)=>a.localeCompare(b,'is'));
  $('#labels').innerHTML=L.length?[`<button data-act="label" data-v="" aria-pressed="${!st.label}">Allt</button>`,...L.map(l=>`<button data-act="label" data-v="${esc(l)}" aria-pressed="${st.label===l}">${esc(l)}</button>`)].join(''):''}
 function renderTargets(){
@@ -415,6 +430,7 @@ function inboxHTML(){
 function renderGrid(){renderTabs();renderLabels();renderTargets();if(st.view!=='vault'&&st.view!=='keys')renderMain()}
 function renderMain(){
  const m=$('#main');
+ $('#setv').hidden=st.view!=='settings';m.hidden=st.view==='settings';if(st.view==='settings'){m.innerHTML='';return}
  if(st.view==='vault'||st.view==='keys'){m.innerHTML=vaultHTML();return}
  if(st.view==='credit'){const ae=document.activeElement;if(ae&&m.contains(ae)&&ae.closest('form'))return;m.innerHTML=creditHTML();return}
  if(st.view==='inbox'){const ae=document.activeElement;if((ae&&m.contains(ae)&&ae.classList.contains('ib')))return;m.innerHTML=inboxHTML();growAll(m);return}
@@ -1032,12 +1048,12 @@ function onSession(session){
   const owner=LS.get('owner',null);
   if(owner&&owner!==u.id)wipeLocal();
   LS.set('owner',u.id);uid=u.id;col=mkCol();VS.vault.ref=mkRef('vault');VS.keys.ref=mkRef('keys');
-  $('#acct').textContent=u.email||'';$('#logoutBtn').hidden=false;
+  $('#acct').textContent=u.email||'';$('#acctLine').hidden=false;$('#logoutBtn').hidden=false;
   if(st.sheet==='login'){st.sheet=null;$('#ov').hidden=true}
   pull();
  }else{
   uid=null;col=null;VS.vault.ref=null;VS.keys.ref=null;remoteOk=false;
-  $('#acct').textContent='';$('#logoutBtn').hidden=true;
+  $('#acct').textContent='';$('#acctLine').hidden=true;$('#logoutBtn').hidden=true;
   if(navigator.onLine)showLogin();
  }
  renderAll()}
