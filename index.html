@@ -287,6 +287,11 @@ h1{font-size:clamp(20px,2.4vw,26px)}
  .sbox{padding:14px}
  .vtools .btn,.vtools .sbtn{height:32px;padding:0 12px;font-size:12.5px;border-radius:8px}
 }
+.kfrow{display:flex;align-items:center;gap:6px}.kfrow .kfold{flex:1;min-width:0}
+.kfacts{display:flex;gap:6px;flex:none;padding-right:10px}.kfacts .sbtn{height:30px;font-size:12px}
+.kpin{display:inline-flex;color:var(--accent);margin-left:6px}.kpin svg{width:14px;height:14px}
+.kren{display:flex;gap:6px;align-items:center;padding:6px 10px 6px calc(14px + var(--d,0)*20px)}.kren input{flex:1;min-width:0;height:36px;border:1px solid var(--accent);border-radius:8px;padding:0 10px;background:var(--card);font-size:15px}
+@media(max-width:600px){.kfacts{padding-right:6px;gap:4px}.kfacts .sbtn{height:28px;padding:0 8px;font-size:11.5px}.kren{padding-left:calc(12px + var(--d,0)*16px)}}
 </style>
 </head>
 <body>
@@ -346,7 +351,7 @@ const VS={vault:{id:'vault',name:'Hólfið',blob:LS.get('vault',null),pending:LS
  keys:{id:'keys',name:'Lyklar',blob:LS.get('keys',null),pending:LS.get('keysPending',false),k:null,entries:null,ref:null,timer:null,show:new Set()}};
 const S=()=>VS[st.view==='keys'?'keys':'vault'];
 const PK_ON=false;
-const APP_VER='1.3',APP_DATE='1.12.2026';
+const APP_VER='1.4',APP_DATE='1.12.2026';
 document.getElementById('ver').textContent='v'+APP_VER;document.getElementById('verLine').textContent='Útgáfa '+APP_VER+' · '+APP_DATE;
 let col=null,vref=null,remoteOk=false,dbTried=false,timedOut=false;
 const st={view:LS.get('view','inbox'),q:'',label:'',open:null,sheet:null,showDone:false,target:LS.get('target2','inbox'),vEdit:null,vKind:'pin',vChg:false,cEdit:null,cShowPaid:false,kOpen:new Set(),kItem:null};
@@ -407,18 +412,18 @@ async function applyVault(V,s){
  if(V.pending||!s.exists)return;const v=s.data();if(!v||(V.blob&&v.updated===V.blob.updated))return;
  V.blob=JSON.parse(JSON.stringify(v));LS.set(V.id,V.blob);
  if(V.k){if(V.k.salt!==V.blob.salt)lockVault(V);else try{V.entries=await decryptV(V.k.key,V.blob)}catch(e){lockVault(V)}}
- if(st.view===V.id)renderMain()}
+ if(st.view===V.id&&!st.kRen)renderMain()}
 
 /* ---------- dulkóðun ---------- */
 const b64=buf=>{const a=new Uint8Array(buf);let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode.apply(null,a.subarray(i,i+8192));return btoa(s)};
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function derive(pw,salt){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
  return crypto.subtle.deriveKey({name:'PBKDF2',salt:unb64(salt),iterations:600000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
-async function decryptV(key,v){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(v.iv)},key,unb64(v.ct));return JSON.parse(new TextDecoder().decode(pt)).entries||[]}
+async function decryptV(key,v){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(v.iv)},key,unb64(v.ct));const o=JSON.parse(new TextDecoder().decode(pt)),E=o.entries||[];E.pins=Array.isArray(o.pins)?o.pins:[];return E}
 async function saveVault(V){
  V=V||S();const k=V.k;if(!k)return;
  const iv=crypto.getRandomValues(new Uint8Array(12));
- const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k.key,new TextEncoder().encode(JSON.stringify({entries:V.entries})));
+ const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k.key,new TextEncoder().encode(JSON.stringify(V.entries.pins&&V.entries.pins.length?{entries:V.entries,pins:V.entries.pins}:{entries:V.entries})));
  V.blob={v:1,kdf:'PBKDF2-SHA256-600000/AES-GCM',kind:k.kind||'pw',salt:k.salt,iv:b64(iv),ct:b64(ct),updated:Date.now()};
  LS.set(V.id,V.blob);V.pending=true;LS.set(V.id+'Pending',true);schedFlush(300);renderStatus()}
 function lockVault(V){V=V||S();V.k=null;V.entries=null;st.vEdit=null;st.vChg=false;V.show.clear();pkg=null;if(st.sheet==='pkgOut'||st.sheet==='pkgIn'){st.sheet=null;$('#ov').hidden=true}clearTimeout(V.timer);if(st.view===V.id)renderMain();renderTabs()}
@@ -573,15 +578,29 @@ async function importPk(p,code){
  return false}
 const safeUrl=u=>{u=String(u||'').trim();if(!u)return '';if(!/^https?:\/\//i.test(u))u='https://'+u;return /^https:\/\//i.test(u)?u:''};
 function keyTree(E,all){
- const root={kids:{},items:[]};
+ const root={kids:{},items:[]};E.pins=(S().entries&&S().entries.pins)||[];
  E.forEach(e=>{let n=root;(e.group||'Án flokks').split(' / ').map(x=>x.trim()||'Án flokks').forEach(seg=>{n=n.kids[seg]=n.kids[seg]||{kids:{},items:[]}});n.items.push(e)});
  const ed=st.vEdit&&E.find(x=>x.id===st.vEdit),edP=ed?(ed.group||'Án flokks').split(' / ').map(x=>x.trim()||'Án flokks').join(' / '):null;
  const cnt=n=>n.items.length+Object.values(n.kids).reduce((s,k)=>s+cnt(k),0);
- const walk=(n,path,depth)=>Object.keys(n.kids).sort((a,b)=>a.localeCompare(b,'is',{numeric:true})).map(name=>{
-  const k=n.kids[name],p=path?path+' / '+name:name,open=all||st.kOpen.has(p)||(edP&&(edP===p||edP.startsWith(p+' / ')));
-  return `<li class="kf" style="--d:${depth}"><button class="kfold" data-act="kFold" data-p="${esc(p)}" aria-expanded="${open}"><span class="kpm">${open?'−':'+'}</span>${esc(name)}<small>${cnt(k)}</small></button>
+ const pins=E.pins||[],pp=(path,name)=>path?path+' / '+name:name;
+ const walk=(n,path,depth)=>Object.keys(n.kids).sort((a,b)=>(pins.includes(pp(path,b))-pins.includes(pp(path,a)))||a.localeCompare(b,'is',{numeric:true})).map(name=>{
+  const k=n.kids[name],p=pp(path,name),open=all||st.kOpen.has(p)||(edP&&(edP===p||edP.startsWith(p+' / '))),pinned=pins.includes(p);
+  if(st.kRen===p)return `<li class="kf" style="--d:${depth}"><form class="kren" id="kRen" data-p="${esc(p)}"><input name="nm" value="${esc(name)}" aria-label="Nýtt heiti möppu" autocomplete="off" spellcheck="false"><button class="sbtn" type="submit">Vista</button><button class="sbtn" type="button" data-act="kRenX">Hætta</button></form></li>`;
+  return `<li class="kf${pinned?' kpinned':''}" style="--d:${depth}"><div class="kfrow"><button class="kfold" data-act="kFold" data-p="${esc(p)}" aria-expanded="${open}"><span class="kpm">${open?'−':'+'}</span>${esc(name)}${pinned?`<span class="kpin" title="Fest efst">${PIN}</span>`:''}<small>${cnt(k)}</small></button>${open?`<span class="kfacts"><button class="sbtn" data-act="kPin" data-p="${esc(p)}">${pinned?'Losa':'Festa efst'}</button><button class="sbtn" data-act="kRen" data-p="${esc(p)}">Endurnefna</button></span>`:''}</div>
    ${open?`<ul class="ktree">${walk(k,p,depth+1)}${k.items.sort((a,b)=>(a.title||'').localeCompare(b.title||'','is',{numeric:true})).map(e=>kItem(e,depth+1)).join('')}</ul>`:''}</li>`}).join('');
  return `<ul class="ktree ktop">${walk(root,'',0)}</ul>`}
+async function renameFolder(oldP,nm){
+ const E=S().entries;if(!E)return;nm=(nm||'').replace(/\//g,'-').replace(/\s+/g,' ').trim();
+ if(!nm){toast('Mappan þarf að heita eitthvað');return}
+ const segs=oldP.split(' / '),newP=[...segs.slice(0,-1),nm].join(' / ');st.kRen=null;
+ if(newP===oldP){renderMain();return}
+ const norm=g=>(g||'Án flokks').split(' / ').map(x=>x.trim()||'Án flokks').join(' / ');
+ const merge=E.some(e=>{const g=norm(e.group);return g===newP||g.startsWith(newP+' / ')});
+ const mv=x=>x===oldP?newP:x.startsWith(oldP+' / ')?newP+x.slice(oldP.length):x;
+ let n=0;E.forEach(e=>{const g=norm(e.group),h=mv(g);if(h!==g){e.group=h;n++}});
+ E.pins=(E.pins||[]).map(mv).filter((x,i,a)=>a.indexOf(x)===i);
+ st.kOpen=new Set([...st.kOpen].map(mv));st.kOpen.add(newP);
+ await saveVault();renderMain();toast(merge?`Sameinað við „${nm}“ (${n} færslur)`:`Mappan heitir nú „${nm}“`)}
 function kItem(e,depth){
  if(st.vEdit===e.id)return vRow(e).replace('<li ',`<li style="--d:${depth}" `);
  const open=st.kItem===e.id,shown=S().show.has(e.id),u=safeUrl(e.url);
@@ -719,6 +738,9 @@ document.addEventListener('click',async e=>{
  if(a==='impGo')return doImport();
  if(a==='vedit'){st.vEdit=b.closest('li').dataset.vid;renderMain();const i=$('.vedit');if(i)i.focus();return}
  if(a==='vsave')return vSaveEdit();
+ if(a==='kPin'){const E=S().entries;if(!E)return;const p=b.dataset.p;E.pins=E.pins||[];const i=E.pins.indexOf(p);i<0?E.pins.push(p):E.pins.splice(i,1);await saveVault();renderMain();toast(i<0?'Mappan er nú fest efst':'Mappan er ekki lengur fest');return}
+ if(a==='kRen'){st.kRen=b.dataset.p;renderMain();const f=$('#kRen');if(f){const i=f.elements.nm;i.focus();i.select()}return}
+ if(a==='kRenX'){st.kRen=null;renderMain();return}
  if(a==='kFold'){const p=b.dataset.p;st.kOpen.has(p)?st.kOpen.delete(p):st.kOpen.add(p);renderMain();return}
  if(a==='kItem'){const id=b.closest('li').dataset.vid;st.kItem=st.kItem===id?null:id;renderMain();return}
  if(a==='vkind'){st.vKind=b.dataset.v;renderMain();const i=$('#vp1');if(i)i.focus();return}
@@ -810,6 +832,7 @@ document.addEventListener('paste',e=>{
 document.addEventListener('submit',async e=>{
  e.preventDefault();const f=e.target;
  if(f.id==='qa'){submitQA();return}
+ if(f.id==='kRen'){await renameFolder(f.dataset.p,f.elements.nm.value);return}
  if(f.id==='cAdd'){const v=cRead(f);if(!v.what)return;if(!v.date){toast('Dagsetning á að vera dd.mm.áá, t.d. 30.11.26');f.elements.date.focus();return}const n=blank('text');Object.assign(n,v,{credit:true,paid:false});touch(n);document.activeElement&&document.activeElement.blur();renderGrid();const w=$('#cAdd [name=what]');if(w)w.focus();toast(`Skráð: ${v.what}${v.amount?' · '+kr(v.amount):''}`);return}
  if(f.id==='cEdit'){const n=notes[f.dataset.cid],v=cRead(f);if(!v.date){toast('Dagsetning á að vera dd.mm.áá, t.d. 30.11.26');f.elements.date.focus();return}if(n){Object.assign(n,v);touch(n)}st.cEdit=null;document.activeElement&&document.activeElement.blur();renderGrid();return}
  if(f.id==='vCreate'){
