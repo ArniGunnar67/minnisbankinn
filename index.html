@@ -355,10 +355,10 @@ const VS={vault:{id:'vault',name:'Hólfið',blob:LS.get('vault',null),pending:LS
  keys:{id:'keys',name:'Lyklar',blob:LS.get('keys',null),pending:LS.get('keysPending',false),k:null,entries:null,ref:null,timer:null,show:new Set()}};
 const S=()=>VS[st.view==='keys'?'keys':'vault'];
 const PK_ON=false;
-const APP_VER='1.5',APP_DATE='2.12.2026';
+const APP_VER='1.6',APP_DATE='2.12.2026';
 document.getElementById('ver').textContent='v'+APP_VER;document.getElementById('verLine').textContent='Útgáfa '+APP_VER+' · '+APP_DATE;
 let col=null,vref=null,remoteOk=false,dbTried=false,timedOut=false;
-const st={view:LS.get('view','inbox'),q:'',label:'',open:null,sheet:null,showDone:false,target:LS.get('target2','inbox'),vEdit:null,vKind:'pin',vChg:false,cEdit:null,cShowPaid:false,kOpen:new Set(),kItem:null};
+const st={view:LS.get('view','inbox'),q:'',label:LS.get('label',''),open:null,sheet:null,showDone:false,target:LS.get('target2','inbox'),vEdit:null,vKind:'pin',vChg:false,cEdit:null,cShowPaid:false,kOpen:new Set(),kItem:null};
 if(st.view==='vault'||st.view==='archive')st.view='notes';
 const ago=t=>{const s=(Date.now()-t)/1000;if(s<60)return 'rétt í þessu';if(s<3600)return `fyrir ${Math.floor(s/60)} mín`;if(s<86400)return `fyrir ${Math.floor(s/3600)} klst`;return fmt(t)};
 let imp=[];let pkg=null,pkCol=null,pkDocs=[],myUid=null;
@@ -458,6 +458,7 @@ async function copy(v){try{await navigator.clipboard.writeText(v);toast('Afrita�
 function blank(type){const t=Date.now();return{id:nid(),title:'',type,text:'',items:[],pinned:false,archived:false,color:'none',labels:[],created:t,updated:0}}
 function visible(){
  const q=norm(st.q);
+ if(st.label==='__none__')return [];
  return Object.values(notes).filter(n=>!n.inbox&&!n.credit&&!n.att&&!n.line)
   .filter(n=>!st.label||(n.labels||[]).includes(st.label))
   .filter(n=>!q||norm([n.title,n.text,...(n.items||[]).map(i=>i.text),...(n.labels||[])].join(' ')).includes(q))
@@ -475,7 +476,7 @@ function renderTabs(){
 function renderLabels(){
  if(st.view==='vault'||st.view==='keys'||st.view==='inbox'||st.view==='credit'||st.view==='settings'){$('#labels').innerHTML='';return}
  const L=[...new Set(Object.values(notes).filter(n=>!n.credit&&!n.att&&!n.line).flatMap(n=>n.labels||[]))].sort((a,b)=>a.localeCompare(b,'is'));
- $('#labels').innerHTML=L.length?[`<button data-act="label" data-v="" aria-pressed="${!st.label}">Allt</button>`,...L.map(l=>`<button data-act="label" data-v="${esc(l)}" aria-pressed="${st.label===l}">${esc(l)}</button>`)].join(''):''}
+ $('#labels').innerHTML=L.length?[`<button data-act="label" data-v="" aria-pressed="${!st.label}">Allt</button>`,`<button data-act="label" data-v="__none__" aria-pressed="${st.label==='__none__'}">Ekkert</button>`,...L.map(l=>`<button data-act="label" data-v="${esc(l)}" aria-pressed="${st.label===l}">${esc(l)}</button>`)].join(''):''}
 function renderTargets(){
  const s=$('#qaTarget');if(document.activeElement===s)return;const keep=s.value;
  const lists=listNotes();
@@ -498,7 +499,7 @@ function renderMain(){
  if(st.view==='credit'){const ae=document.activeElement;if(ae&&m.contains(ae)&&ae.closest('form'))return;m.innerHTML=creditHTML();return}
  if(st.view==='inbox'){const ae=document.activeElement;if((ae&&m.contains(ae)&&ae.classList.contains('ib')))return;m.innerHTML=inboxHTML();growAll(m);return}
  const v=visible(),pin=v.filter(n=>n.pinned),rest=v.filter(n=>!n.pinned);
- if(!v.length){m.innerHTML=st.q||st.label?`<div class="empty"><b>Ekkert fannst</b>Prófaðu annað leitarorð.</div>`
+ if(!v.length){m.innerHTML=(st.q||st.label)&&st.label!=='__none__'?`<div class="empty"><b>Ekkert fannst</b>Prófaðu annað leitarorð.</div>`
   :'';m.innerHTML=(m.innerHTML||'')+linesHTML();return}
  m.innerHTML=(pin.length&&rest.length?`<h2 class="sec">Festir</h2>`:'')+(pin.length?`<div class="grid">${pin.map(cardHTML).join('')}</div>`:'')
   +(pin.length&&rest.length?`<h2 class="sec">Aðrir</h2>`:'')+(rest.length?`<div class="grid">${rest.map(cardHTML).join('')}</div>`:'')+linesHTML()}
@@ -763,10 +764,10 @@ document.addEventListener('click',async e=>{
  if(!b){if(e.target.id==='ov')closeSheet();return}
  const a=b.dataset.act,n=curNote();
  if(a==='open')return openNote(b.dataset.id);
- if(a==='tab'){st.view=b.dataset.v;st.vEdit=null;st.vChg=false;st.label='';LS.set('view',st.view);renderGrid();renderMain();return}
+ if(a==='tab'){st.view=b.dataset.v;st.vEdit=null;st.vChg=false;LS.set('view',st.view);renderGrid();renderMain();return}
  if(a==='ibDel'){const id=b.closest('li').dataset.id,old=JSON.parse(JSON.stringify(notes[id]));removeNote(id);renderGrid();
   toast('Atriði eytt',{label:'Afturkalla',fn:()=>{notes[id]=old;touch(old);renderGrid()}});return}
- if(a==='label'){st.label=b.dataset.v;renderGrid();return}
+ if(a==='label'){st.label=b.dataset.v;LS.set('label',st.label);renderGrid();return}
  if(a==='copy')return copy(b.dataset.v);
  if(a==='lock')return lockVault();
  if(a==='close')return closeSheet();
