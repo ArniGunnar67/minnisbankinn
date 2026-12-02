@@ -292,6 +292,10 @@ h1{font-size:clamp(20px,2.4vw,26px)}
 .kpin{display:inline-flex;color:var(--accent);margin-left:6px}.kpin svg{width:14px;height:14px}
 .kren{display:flex;gap:6px;align-items:center;padding:6px 10px 6px calc(14px + var(--d,0)*20px)}.kren input{flex:1;min-width:0;height:36px;border:1px solid var(--accent);border-radius:8px;padding:0 10px;background:var(--card);font-size:15px}
 @media(max-width:600px){.kfacts{padding-right:6px;gap:4px}.kfacts .sbtn{height:28px;padding:0 8px;font-size:11.5px}.kren{padding-left:calc(12px + var(--d,0)*16px)}}
+.lines{margin-top:22px}.lines .vbox{margin-bottom:10px}.lines .sec{margin-top:6px}
+.lines .vgroup li{flex-wrap:nowrap!important;min-height:40px;gap:4px}.lines .vt{flex:1 1 auto!important;flex-basis:auto!important;min-width:0}.lines .vgroup li .icon{width:32px;height:32px;min-width:32px}
+.lines .vadd input{height:38px;border-radius:10px;font-size:15px}.lines .vadd .btn{height:38px}
+@media(max-width:600px){.lines .vadd input,.lines .vadd .btn{height:34px}.lines .vgroup li .sbtn{height:28px;padding:0 8px;font-size:11.5px}}
 </style>
 </head>
 <body>
@@ -351,11 +355,11 @@ const VS={vault:{id:'vault',name:'Hólfið',blob:LS.get('vault',null),pending:LS
  keys:{id:'keys',name:'Lyklar',blob:LS.get('keys',null),pending:LS.get('keysPending',false),k:null,entries:null,ref:null,timer:null,show:new Set()}};
 const S=()=>VS[st.view==='keys'?'keys':'vault'];
 const PK_ON=false;
-const APP_VER='1.4',APP_DATE='1.12.2026';
+const APP_VER='1.5',APP_DATE='2.12.2026';
 document.getElementById('ver').textContent='v'+APP_VER;document.getElementById('verLine').textContent='Útgáfa '+APP_VER+' · '+APP_DATE;
 let col=null,vref=null,remoteOk=false,dbTried=false,timedOut=false;
 const st={view:LS.get('view','inbox'),q:'',label:'',open:null,sheet:null,showDone:false,target:LS.get('target2','inbox'),vEdit:null,vKind:'pin',vChg:false,cEdit:null,cShowPaid:false,kOpen:new Set(),kItem:null};
-if(st.view==='vault')st.view='notes';
+if(st.view==='vault'||st.view==='archive')st.view='notes';
 const ago=t=>{const s=(Date.now()-t)/1000;if(s<60)return 'rétt í þessu';if(s<3600)return `fyrir ${Math.floor(s/60)} mín`;if(s<86400)return `fyrir ${Math.floor(s/3600)} klst`;return fmt(t)};
 let imp=[];let pkg=null,pkCol=null,pkDocs=[],myUid=null;
 const incoming=()=>pkDocs.filter(p=>p.fromUid!==myUid),sentPk=()=>pkDocs.filter(p=>p.fromUid===myUid);
@@ -411,22 +415,35 @@ function applyRemote(s){
 async function applyVault(V,s){
  if(V.pending||!s.exists)return;const v=s.data();if(!v||(V.blob&&v.updated===V.blob.updated))return;
  V.blob=JSON.parse(JSON.stringify(v));LS.set(V.id,V.blob);
- if(V.k){if(V.k.salt!==V.blob.salt)lockVault(V);else try{V.entries=await decryptV(V.k.key,V.blob)}catch(e){lockVault(V)}}
- if(st.view===V.id&&!st.kRen)renderMain()}
+ if(V.k){if(V.k.salt!==V.blob.salt)lockVault(V);else try{V.entries=await decryptV(V.k.key,V.blob);const ni=V.entries.inner;if(!ni||!V.inner||ni.salt!==V.inner.salt)dropInner(V);V.inner=ni;if(V.ik)await setInner(V,V.ik,true)}catch(e){lockVault(V)}}
+ if(st.view===V.id&&!st.kRen&&!st.vEdit)renderMain()}
 
 /* ---------- dulkóðun ---------- */
 const b64=buf=>{const a=new Uint8Array(buf);let s='';for(let i=0;i<a.length;i+=8192)s+=String.fromCharCode.apply(null,a.subarray(i,i+8192));return btoa(s)};
 const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
 async function derive(pw,salt){const base=await crypto.subtle.importKey('raw',new TextEncoder().encode(pw),'PBKDF2',false,['deriveKey']);
  return crypto.subtle.deriveKey({name:'PBKDF2',salt:unb64(salt),iterations:600000,hash:'SHA-256'},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
-async function decryptV(key,v){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(v.iv)},key,unb64(v.ct));const o=JSON.parse(new TextDecoder().decode(pt)),E=o.entries||[];E.pins=Array.isArray(o.pins)?o.pins:[];return E}
+async function decryptV(key,v){const pt=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(v.iv)},key,unb64(v.ct));const o=JSON.parse(new TextDecoder().decode(pt)),E=o.entries||[];E.pins=Array.isArray(o.pins)?o.pins:[];E.inner=o.inner||null;return E}
 async function saveVault(V){
  V=V||S();const k=V.k;if(!k)return;
+ if(V.inner)for(const e of V.entries)if(e.pass!==undefined){if(e.pass&&V.ik){e.pw=await encS(V.ik,e.pass);if(V.plain)V.plain.set(e.id,e.pass)}else if(!e.pass){e.pw=null;if(V.plain)V.plain.delete(e.id)}delete e.pass}
+ const o={entries:V.entries};if(V.entries.pins&&V.entries.pins.length)o.pins=V.entries.pins;if(V.inner)o.inner=V.inner;
  const iv=crypto.getRandomValues(new Uint8Array(12));
- const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k.key,new TextEncoder().encode(JSON.stringify(V.entries.pins&&V.entries.pins.length?{entries:V.entries,pins:V.entries.pins}:{entries:V.entries})));
- V.blob={v:1,kdf:'PBKDF2-SHA256-600000/AES-GCM',kind:k.kind||'pw',salt:k.salt,iv:b64(iv),ct:b64(ct),updated:Date.now()};
+ const ct=await crypto.subtle.encrypt({name:'AES-GCM',iv},k.key,new TextEncoder().encode(JSON.stringify(o)));
+ V.blob={v:V.inner?2:1,kdf:'PBKDF2-SHA256-600000/AES-GCM',kind:k.kind||'pw',salt:k.salt,iv:b64(iv),ct:b64(ct),updated:Date.now()};
  LS.set(V.id,V.blob);V.pending=true;LS.set(V.id+'Pending',true);schedFlush(300);renderStatus()}
-function lockVault(V){V=V||S();V.k=null;V.entries=null;st.vEdit=null;st.vChg=false;V.show.clear();pkg=null;if(st.sheet==='pkgOut'||st.sheet==='pkgIn'){st.sheet=null;$('#ov').hidden=true}clearTimeout(V.timer);if(st.view===V.id)renderMain();renderTabs()}
+function lockVault(V){V=V||S();dropInner(V);V.inner=null;st.kChg=null;V.k=null;V.entries=null;st.vEdit=null;st.vChg=false;V.show.clear();pkg=null;if(st.sheet==='pkgOut'||st.sheet==='pkgIn'){st.sheet=null;$('#ov').hidden=true}clearTimeout(V.timer);if(st.view===V.id)renderMain();renderTabs()}
+const ICHK='minnisbankinn-lyklar';
+async function encS(key,t){const iv=crypto.getRandomValues(new Uint8Array(12));return {iv:b64(iv),ct:b64(await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(t)))}}
+async function decS(key,o){return new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(o.iv)},key,unb64(o.ct)))}
+async function setInner(V,key,keepTimer){V.ik=key;const m=new Map();for(const e of V.entries||[])if(e.pw)try{m.set(e.id,await decS(key,e.pw))}catch(x){}V.plain=m;
+ if(!keepTimer){clearTimeout(V.ikT);V.ikT=setTimeout(()=>{dropInner(V);if(st.view==='keys'&&!st.vEdit&&!st.kRen)renderMain()},5*60*1000)}}
+function dropInner(V){V.ik=null;V.plain=null;V.show.clear();clearTimeout(V.ikT)}
+const passOf=e=>{const V=VS.keys;return V.inner?(V.plain&&V.plain.get(e.id))||'':e.pass||''};
+const hasPass=e=>!!(e.pw||e.pass);
+function needInner(fn){const V=VS.keys;if(!V.inner||V.ik)return fn();st.ipwNext=fn;st.sheet='ipw';$('#ov').hidden=false;renderSheet();setTimeout(()=>{const i=$('#ip');if(i)i.focus()},50)}
+function ipwHTML(){return `<div class="sh-head"><h2 style="margin:6px 0;flex:1;font-size:20px">Aðallykilorð Lykla</h2><button class="icon x" data-act="close" aria-label="Loka">×</button></div>
+ <div class="sh-body"><form class="vbox" id="iPw"><p>Sláðu inn aðallykilorðið til að sjá, afrita eða breyta lykilorðum. Það gildir í 5 mínútur.</p><label>Aðallykilorð<input type="password" id="ip" autocomplete="current-password" required></label><button class="btn primary">Opna lykilorð</button><p class="err" id="ipErr"></p></form></div>`}
 function bumpLock(){for(const V of Object.values(VS))if(V.k){clearTimeout(V.timer);V.timer=setTimeout(()=>{lockVault(V);toast(V.name+' læstust sjálfkrafa'.replace('læstust',V.id==='vault'?'læstist':'læstust'))},5*60*1000)}}
 addEventListener('pointerdown',bumpLock);addEventListener('keydown',bumpLock);
 function tokenize(t){const re=/\+?[A-Za-z]{0,3}\d[\d.\-#/]{2,}[A-Za-z#]?/g;let o='',i=0,m;
@@ -435,13 +452,13 @@ function tokenize(t){const re=/\+?[A-Za-z]{0,3}\d[\d.\-#/]{2,}[A-Za-z#]?/g;let o
 let toastT=null;
 function toast(msg,act,ms){const t=$('#toast');t.innerHTML=`<span>${esc(msg)}</span>${act?`<button class="link" type="button" id="toastAct">${esc(act.label)}</button>`:''}`;t.hidden=false;
  if(act)$('#toastAct').onclick=()=>{t.hidden=true;act.fn()};clearTimeout(toastT);toastT=setTimeout(()=>{t.hidden=true},ms||(act?7000:2600))}
-async function copy(v){try{await navigator.clipboard.writeText(v);toast('Afritað')}catch(e){toast('Vafrinn leyfði ekki afritun')}}
+async function copy(v){try{await navigator.clipboard.writeText(v);toast('Afritað');return true}catch(e){toast('Vafrinn leyfði ekki afritun');return false}}
 
 /* ---------- birting ---------- */
 function blank(type){const t=Date.now();return{id:nid(),title:'',type,text:'',items:[],pinned:false,archived:false,color:'none',labels:[],created:t,updated:0}}
 function visible(){
  const q=norm(st.q);
- return Object.values(notes).filter(n=>!n.inbox&&!n.credit&&!n.att&&(st.view==='archive')===!!n.archived)
+ return Object.values(notes).filter(n=>!n.inbox&&!n.credit&&!n.att&&!n.line)
   .filter(n=>!st.label||(n.labels||[]).includes(st.label))
   .filter(n=>!q||norm([n.title,n.text,...(n.items||[]).map(i=>i.text),...(n.labels||[])].join(' ')).includes(q))
   .sort((a,b)=>(b.pinned-a.pinned)||((b.updated||b.created)-(a.updated||a.created)))}
@@ -452,12 +469,12 @@ function cardHTML(n){
   :`<p class="txt">${esc((n.text||'').slice(0,500))}</p>`;
  return `<article class="card c-${esc(n.color||'none')}" data-act="open" data-id="${esc(n.id)}" tabindex="0">${n.pinned?`<span class="pin">${PIN}</span>`:''}${imgTag(n,'cimg')}${n.title?`<h3>${esc(n.title)}</h3>`:''}${body}${(n.labels||[]).length?`<div class="lbls">${n.labels.map(l=>`<span>${esc(l)}</span>`).join('')}</div>`:''}</article>`}
 function renderTabs(){
- const all=Object.values(notes).filter(n=>!n.credit&&!n.att),a=all.filter(n=>!n.inbox),ci=all.length-a.length,cc=Object.values(notes).filter(n=>n.credit&&!n.paid).length,cn=a.filter(n=>!n.archived).length,ca=a.length-cn;
- const T=[['inbox','Skyndi',ci],['notes','Tékk',cn],['vault','Hólfið',PK_ON&&incoming().length?'●':''],['keys','Lyklar',''],['credit','Inneign',cc],['archive','Safn',ca],['settings','Stilla','']];
+ const all=Object.values(notes).filter(n=>!n.credit&&!n.att&&!n.line),a=all.filter(n=>!n.inbox),ci=all.length-a.length,cc=Object.values(notes).filter(n=>n.credit&&!n.paid).length,cn=a.length;
+ const T=[['inbox','Skyndi',ci],['notes','Tékk',cn],['keys','Lyklar',''],['credit','Inneign',cc],['settings','Stilla','']];
  $('#tabs').innerHTML=T.map(([v,l,c])=>`<button role="tab" data-act="tab" data-v="${v}" aria-selected="${st.view===v}">${l}${c!==''?`<small>${c}</small>`:''}</button>`).join('')}
 function renderLabels(){
  if(st.view==='vault'||st.view==='keys'||st.view==='inbox'||st.view==='credit'||st.view==='settings'){$('#labels').innerHTML='';return}
- const L=[...new Set(Object.values(notes).filter(n=>!n.credit&&!n.att).flatMap(n=>n.labels||[]))].sort((a,b)=>a.localeCompare(b,'is'));
+ const L=[...new Set(Object.values(notes).filter(n=>!n.credit&&!n.att&&!n.line).flatMap(n=>n.labels||[]))].sort((a,b)=>a.localeCompare(b,'is'));
  $('#labels').innerHTML=L.length?[`<button data-act="label" data-v="" aria-pressed="${!st.label}">Allt</button>`,...L.map(l=>`<button data-act="label" data-v="${esc(l)}" aria-pressed="${st.label===l}">${esc(l)}</button>`)].join(''):''}
 function renderTargets(){
  const s=$('#qaTarget');if(document.activeElement===s)return;const keep=s.value;
@@ -465,13 +482,13 @@ function renderTargets(){
  if(st.target!=='inbox'&&!lists.some(n=>n.id===st.target))st.target='inbox';
  s.innerHTML=`<option value="inbox">→ Skyndi</option><option value="new">+ Nýr miði</option><option value="newlist">+ Nýr listi</option>`+(lists.length?`<optgroup label="Bæta á lista">${lists.map(n=>`<option value="${esc(n.id)}">→ ${esc(n.title||'Listi án titils')}</option>`).join('')}</optgroup>`:'');
 s.value=(keep==='new'||keep==='newlist')&&$('#qaText').value.trim()?keep:st.target}
-function listNotes(){return Object.values(notes).filter(n=>!n.inbox&&!n.credit&&!n.att&&n.type==='list'&&!n.archived).sort((a,b)=>(a.title||'').localeCompare(b.title||'','is'))}
+function listNotes(){return Object.values(notes).filter(n=>!n.inbox&&!n.credit&&!n.att&&!n.line&&n.type==='list').sort((a,b)=>(a.title||'').localeCompare(b.title||'','is'))}
 function inboxHTML(){
  const q=norm(st.q),I=Object.values(notes).filter(n=>n.inbox&&(!q||norm(n.text).includes(q))).sort((a,b)=>(b.created||0)-(a.created||0));
  const L=listNotes();
- const opts=`<option value="">Færa…</option><option value="note">Gera að nýjum miða</option><option value="list">Gera að nýjum lista</option>${L.length?`<optgroup label="Bæta á lista">${L.map(n=>`<option value="to:${esc(n.id)}">${esc(n.title||'Listi án titils')}</option>`).join('')}</optgroup>`:''}${S().k?'<option value="vault" data-txt="1">Í hólfið</option>':''}`;
+ const opts=`<option value="">Færa…</option><option value="note">Gera að nýjum miða</option><option value="list">Gera að nýjum lista</option>${L.length?`<optgroup label="Bæta á lista">${L.map(n=>`<option value="to:${esc(n.id)}">${esc(n.title||'Listi án titils')}</option>`).join('')}</optgroup>`:''}<option value="line" data-txt="1">Gera að línu í Tékk</option>`;
  return `<div class="ibox"><p class="lead">Hér lendir allt sem þú skráir eða setur inn í flýti. Flokkaðu það seinna á lista eða í nýjan miða.</p><p class="lead tip" style="font-size:12px">Skjámynd: ýttu á myndatáknið í reitnum efst. Á tölvu geturðu líka límt hana inn með Ctrl+V (Win+Shift+S tekur skjámynd beint í klippiborðið).</p>
- ${I.length?`<ul class="ibl">${I.map(n=>`<li data-id="${esc(n.id)}"><div>${n.img||n.imgLocal?(imgSrc(n)?`<button class="thumb" data-act="viewImg" data-id="${esc(n.id)}" aria-label="Skoða mynd"><img src="${esc(imgSrc(n))}" alt="Skjámynd"></button>`:`<div class="thumb ph">Myndin er að berast frá hinu tækinu…</div>`):''}<textarea class="ib" rows="1" aria-label="Atriði" placeholder="${n.img||n.imgLocal?'Skrifaðu athugasemd við myndina (má sleppa)':''}">${esc(n.text)}</textarea><small>${esc(ago(n.created))}${n.imgLocal&&imgCache[n.id]?' · bíður upphleðslu':''}</small></div><select class="ibAct" aria-label="Færa atriði">${n.img||n.imgLocal?opts.replace(/<option value="vault"[^>]*>[^<]*<\/option>/,''):opts}</select><button class="icon x" data-act="ibDel" aria-label="Eyða" title="Eyða">×</button></li>`).join('')}</ul>`
+ ${I.length?`<ul class="ibl">${I.map(n=>`<li data-id="${esc(n.id)}"><div>${n.img||n.imgLocal?(imgSrc(n)?`<button class="thumb" data-act="viewImg" data-id="${esc(n.id)}" aria-label="Skoða mynd"><img src="${esc(imgSrc(n))}" alt="Skjámynd"></button>`:`<div class="thumb ph">Myndin er að berast frá hinu tækinu…</div>`):''}<textarea class="ib" rows="1" aria-label="Atriði" placeholder="${n.img||n.imgLocal?'Skrifaðu athugasemd við myndina (má sleppa)':''}">${esc(n.text)}</textarea><small>${esc(ago(n.created))}${n.imgLocal&&imgCache[n.id]?' · bíður upphleðslu':''}</small></div><select class="ibAct" aria-label="Færa atriði">${n.img||n.imgLocal?opts.replace(/<option value="line"[^>]*>[^<]*<\/option>/,''):opts}</select><button class="icon x" data-act="ibDel" aria-label="Eyða" title="Eyða">×</button></li>`).join('')}</ul>`
   :`<div class="empty"><b>${q?'Ekkert fannst':'Skyndi er tómt'}</b>${q?'':'Skrifaðu í reitinn efst. Það sem þú skráir lendir hér.'}</div>`}</div>`}
 function renderGrid(){renderTabs();renderLabels();renderTargets();if(st.view!=='vault'&&st.view!=='keys')renderMain()}
 function renderMain(){
@@ -482,29 +499,50 @@ function renderMain(){
  if(st.view==='inbox'){const ae=document.activeElement;if((ae&&m.contains(ae)&&ae.classList.contains('ib')))return;m.innerHTML=inboxHTML();growAll(m);return}
  const v=visible(),pin=v.filter(n=>n.pinned),rest=v.filter(n=>!n.pinned);
  if(!v.length){m.innerHTML=st.q||st.label?`<div class="empty"><b>Ekkert fannst</b>Prófaðu annað leitarorð.</div>`
-  :st.view==='archive'?`<div class="empty"><b>Safnið er tómt</b>Miðar sem þú setur í safn birtast hér.</div>`
-  :`<div class="empty"><b>Ekkert í Tékk ennþá</b>Skráðu fyrsta atriðið í reitinn efst, eða veldu „+ Nýr listi“ í fellilistanum við hliðina.</div>`;return}
+  :'';m.innerHTML=(m.innerHTML||'')+linesHTML();return}
  m.innerHTML=(pin.length&&rest.length?`<h2 class="sec">Festir</h2>`:'')+(pin.length?`<div class="grid">${pin.map(cardHTML).join('')}</div>`:'')
-  +(pin.length&&rest.length?`<h2 class="sec">Aðrir</h2>`:'')+(rest.length?`<div class="grid">${rest.map(cardHTML).join('')}</div>`:'')}
+  +(pin.length&&rest.length?`<h2 class="sec">Aðrir</h2>`:'')+(rest.length?`<div class="grid">${rest.map(cardHTML).join('')}</div>`:'')+linesHTML()}
+function lineNotes(){return Object.values(notes).filter(n=>n.line)}
+function linesHTML(){
+ const q=norm(st.q),all=lineNotes(),L=all.filter(n=>!q||norm([n.text,n.group].join(' ')).includes(q));
+ const G={};L.forEach(n=>(G[n.group||'']=G[n.group||'']||[]).push(n));
+ const keys=Object.keys(G).sort((a,b)=>a.localeCompare(b,'is',{numeric:true}));
+ const groups=[...new Set(all.map(n=>n.group||'').filter(Boolean))];
+ const migr=VS.vault.blob&&!LS.get('vaultMigrated',false)&&!all.some(n=>(n.importKey||'').startsWith('vault:'))?`<form class="vbox lmig" id="vMig"><h2>Flytja Hólfið hingað</h2><p>Línurnar úr Hólfinu færast hingað í Tékk og verða ekki lengur á bak við PIN. Sláðu inn ${VS.vault.blob.kind==='pin'?'PIN-númer':'lykilorð'} Hólfsins einu sinni til að flytja þær.</p><label>${VS.vault.blob.kind==='pin'?'PIN Hólfsins':'Lykilorð Hólfsins'}<input type="password" id="vmp" autocomplete="off" required ${VS.vault.blob.kind==='pin'?'inputmode="numeric" maxlength="6" pattern="[0-9]*"':''}></label><button class="btn primary">Flytja</button><p class="err" id="vmErr"></p></form>`:'';
+ const row=n=>st.lEdit===n.id?`<li data-lid="${esc(n.id)}"><input class="vedit ledit" value="${esc(n.text)}" aria-label="Breyta línu"><button class="sbtn" data-act="lSave">Vista</button></li>`
+  :`<li data-lid="${esc(n.id)}"><span class="vt vline" data-act="copy" data-v="${esc(n.text)}" title="Smelltu til að afrita línuna">${esc(n.text)}</span><button class="sbtn" data-act="copy" data-v="${esc(n.text)}">Afrita</button><button class="icon" data-act="lEdit" aria-label="Breyta" title="Breyta">✎</button><button class="icon x" data-act="lDel" aria-label="Eyða" title="Eyða">×</button></li>`;
+ return `<div class="lines">${migr}<h2 class="sec">Línur</h2>
+ <div class="vtools"><form class="vadd" id="lAdd"><input id="lNew" placeholder="Ný lína, t.d. Hliðkóði 1234" aria-label="Ný lína"><input id="lGroup" list="lGroups" placeholder="Flokkur" aria-label="Flokkur" value="${esc(LS.get('vgroup',''))}"><button class="btn primary">Bæta við</button></form></div>
+ <datalist id="lGroups">${groups.map(g=>`<option value="${esc(g)}">`).join('')}</datalist>
+ ${keys.length?keys.map(k=>`<section class="vgroup"><h3>${esc(k||'Án flokks')}</h3><ul>${G[k].sort((a,b)=>(a.text||'').localeCompare(b.text||'','is',{numeric:true})).map(row).join('')}</ul></section>`).join('')
+  :`<p class="more" style="color:var(--muted)">${q?'Engin lína fannst.':'Engar línur ennþá.'}</p>`}</div>`}
 function vaultHTML(){
  const V=S(),K=V.id==='keys',nm=V.name;
  if(!(window.crypto&&crypto.subtle))return `<div class="vbox"><h2>${nm}</h2><p>Þessi vafri leyfir ekki dulkóðun hér.</p></div>`;
+ if(K&&!V.blob)return `<form class="vbox" id="kCreate"><h2>Búa til Lykla</h2><p>Hér geymir þú lykilorðin þín. <b>PIN</b> opnar Lykla og sýnir heiti og notendanöfn. <b>Aðallykilorðið</b> þarf til að sjá eða afrita sjálf lykilorðin. Ef þú gleymir aðallykilorðinu er ekki hægt að endurheimta lykilorðin.</p>
+  <label>PIN (6 tölur)<input type="password" id="kp1" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="off" required></label><label>Endurtaka PIN<input type="password" id="kp2" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="off" required></label>
+  <label>Aðallykilorð (minnst 12 stafir)<input type="password" id="vp1" autocomplete="new-password" required></label><label>Endurtaka aðallykilorð<input type="password" id="vp2" autocomplete="new-password" required></label>
+  <button class="btn primary">Búa til Lykla</button><p class="err" id="vErr"></p></form>`;
  if(!V.blob)return `<form class="vbox" id="vCreate"><h2>${K?'Búa til Lykla':'Búa til dulkóðað hólf'}</h2>
   <p>${K?'Hér geymir þú lykilorðin þín: heiti, notandanafn, lykilorð og vefslóð. Lyklar eru varðir með löngu aðallykilorði, ekki PIN, og dulkóðaðir á tækinu.':'Hér geymir þú PIN-númer, kóða, reikningsnúmer og annað viðkvæmt. Allt er dulkóðað á tækinu með PIN-númeri eða lykilorði sem fer aldrei af tækinu.'} <b>Ef þú gleymir ${K?'aðallykilorðinu':'því'} er ekki hægt að endurheimta innihaldið.</b></p>
   ${keyFields(kk(),'Aðallykill')}
   ${PK_ON&&!K&&incoming().length?`<div class="hint"><b>Pakki bíður þín${incoming()[0].from?' frá '+esc(incoming()[0].from):''}</b> með ${incoming()[0].n||''} færslum. Sláðu inn kóðann sem þér var sagður og pakkinn fer beint í Hólfið um leið og það er búið til.</div>
   <label>Kóði<input id="vCode" autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="t.d. abcd-efgh-jkmn"></label>`:''}
   <button class="btn primary">${K?'Búa til Lykla':'Búa til hólf'}</button><p class="err" id="vErr"></p></form>`;
- const pinV=!K&&V.blob.kind==='pin';
+ const pinV=V.blob.kind==='pin';
  if(!V.k)return `<form class="vbox" id="vUnlock"><h2>${K?'Lyklar eru læstir':'Hólfið er læst'}</h2><p>Sláðu inn ${pinV?'PIN-númerið':'aðallykilorðið'}. ${K?'Lyklar læsast':'Hólfið læsist'} sjálfkrafa eftir 5 mínútur án notkunar.</p>
   <label>${pinV?'PIN':'Aðallykilorð'}<input type="password" id="vp" autocomplete="current-password" required ${pinV?'inputmode="numeric" maxlength="6" pattern="[0-9]*" class="pinin"':''}></label>
   <button class="btn primary">Opna</button><p class="err" id="vErr"></p></form>`;
+ if(K&&!V.inner)return `<form class="vbox" id="kUp"><h2>Nú opnast Lyklar með PIN</h2><p>Veldu 6 tölu PIN sem opnar Lykla framvegis. Aðallykilorðið sem þú varst að slá inn verður áfram notað til að sjá og afrita lykilorðin.</p>
+  <label>PIN (6 tölur)<input type="password" id="kp1" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="off" required></label><label>Endurtaka PIN<input type="password" id="kp2" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="off" required></label>
+  <button class="btn primary">Vista PIN</button><p class="err" id="vErr"></p></form>`;
  const q=norm(st.q),E=V.entries.filter(e=>!q||norm([e.text,e.group,e.title,e.user,e.url,e.note].join(' ')).includes(q));
  const groups=[...new Set(V.entries.map(e=>e.group||''))];
  const G={};E.forEach(e=>(G[e.group||'']=G[e.group||'']||[]).push(e));
  const keys=Object.keys(G).sort((a,b)=>a.localeCompare(b,'is'));
  return `${PK_ON&&!K?pkBanner():''}${K?'':`<div class="vtools"><form class="vadd" id="vAdd"><input id="vNew" placeholder="Nýtt atriði, t.d. Hliðkóði 1234" aria-label="Nýtt atriði"><input id="vGroup" list="vGroups" placeholder="Flokkur" aria-label="Flokkur" value="${esc(LS.get('vgroup',''))}"><button class="btn primary">Bæta við</button></form></div>`}
- <div class="vtools">${K?`<button class="btn primary" type="button" data-act="vnewpw">+ Nýtt lykilorð</button><button class="sbtn" type="button" data-act="kpOpen">Lesa inn úr KeePass</button>`:''}${PK_ON&&!K?`<button class="sbtn" type="button" data-act="pkgIn">Lesa inn pakka</button><button class="sbtn" type="button" data-act="pkgOut">Útbúa pakka fyrir annan</button>`:''}<span class="grow" style="flex:1"></span><button class="sbtn" type="button" data-act="vchg">${K?'Breyta aðallykilorði':'Breyta lykli'}</button><button class="btn ghost" type="button" data-act="lock">Læsa</button></div>
+ <div class="vtools">${K?`<button class="btn primary" type="button" data-act="vnewpw">+ Nýtt lykilorð</button><button class="sbtn" type="button" data-act="kpOpen">Lesa inn úr KeePass</button>`:''}${PK_ON&&!K?`<button class="sbtn" type="button" data-act="pkgIn">Lesa inn pakka</button><button class="sbtn" type="button" data-act="pkgOut">Útbúa pakka fyrir annan</button>`:''}<span class="grow" style="flex:1"></span>${K?`${V.ik?`<button class="sbtn" type="button" data-act="kIlock">Fela lykilorð</button>`:''}<button class="sbtn" type="button" data-act="kChg" data-v="pin">Breyta PIN</button><button class="sbtn" type="button" data-act="kChg" data-v="pw">Breyta aðallykilorði</button>`:`<button class="sbtn" type="button" data-act="vchg">Breyta lykli</button>`}<button class="btn ghost" type="button" data-act="lock">Læsa</button></div>
+ ${K&&st.kChg?`<form class="vbox" id="kChg" style="border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px"><h2 style="font-size:18px">${st.kChg==='pin'?'Nýtt PIN fyrir Lykla':'Nýtt aðallykilorð'}</h2>${st.kChg==='pin'?`<label>Nýtt PIN (6 tölur)<input type="password" id="kp1" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="off" required></label><label>Endurtaka<input type="password" id="kp2" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="off" required></label>`:`<label>Nýtt aðallykilorð (minnst 12 stafir)<input type="password" id="vp1" autocomplete="new-password" required></label><label>Endurtaka<input type="password" id="vp2" autocomplete="new-password" required></label>`}<span class="rowf" style="display:flex;gap:8px"><button class="btn primary">Vista</button><button class="sbtn" type="button" data-act="kChg" data-v="">Hætta við</button></span><p class="err" id="vErr"></p></form>`:''}
  ${st.vChg?`<form class="vbox" id="vChange" style="border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px"><h2 style="font-size:18px">${K?'Breyta aðallykilorði Lykla':'Breyta lykli að Hólfinu'}</h2>${keyFields(kk(),K?'Nýtt aðallykilorð':'Nýr lykill')}<span class="rowf" style="display:flex;gap:8px"><button class="btn primary">Vista</button><button class="sbtn" type="button" data-act="vchg">Hætta við</button></span><p class="err" id="vErr"></p></form>`:''}
  <datalist id="vGroups">${groups.filter(Boolean).map(g=>`<option value="${esc(g)}">`).join('')}</datalist>
  ${K&&E.length?keyTree(E,!!q):keys.length?keys.map(k=>`<section class="vgroup"><h3>${esc(k||'Án flokks')}</h3><ul>${G[k].sort((a,b)=>(a.title||a.text||'').localeCompare(b.title||b.text||'','is')).map(vRow).join('')}</ul></section>`).join('')
@@ -552,7 +590,7 @@ function creditHTML(){
 function cRead(f){const g=n=>f.elements[n].value.trim();const amt=parseKr(g('amt'));
  const ct=g('ctype');let a=isNaN(amt)?0:amt;if(ct==='skuld')a=-Math.abs(a);
  return {what:g('what'),who:g('who'),amount:a,ctype:ct,date:parseDay(g('date'))}}
-const isPw=e=>e.pass!==undefined;
+const isPw=e=>e.text===undefined;
 function keyFields(kind,lbl){
  const pin=kind==='pin',K=S().id==='keys',min=K?12:10;
  return `${K?'':`<div class="seg" role="group" aria-label="Tegund lykils"><button type="button" data-act="vkind" data-v="pin" aria-pressed="${pin}">6 tölu PIN</button><button type="button" data-act="vkind" data-v="pw" aria-pressed="${!pin}">Lykilorð</button></div>`}
@@ -607,7 +645,7 @@ function kItem(e,depth){
  return `<li class="ki${open?' open':''}" data-vid="${esc(e.id)}" style="--d:${depth}"><button class="kname" data-act="kItem">${esc(e.title||'(án heitis)')}</button>
   ${open?`<div class="kdet">
    ${e.user?`<div class="pwr"><span>Notandi</span><code>${esc(e.user)}</code><button class="sbtn" data-act="vcopy" data-f="user">Afrita</button></div>`:''}
-   ${e.pass?`<div class="pwr"><span>Lykilorð</span><code>${shown?esc(e.pass):'••••••••'}</code><button class="sbtn" data-act="vcopy" data-f="pass">Afrita</button><button class="sbtn" data-act="vshow">${shown?'Fela':'Sýna'}</button></div>`:''}
+   ${hasPass(e)?`<div class="pwr"><span>Lykilorð</span><code>${shown?esc(passOf(e)):'••••••••'}</code><button class="sbtn" data-act="vcopy" data-f="pass">Afrita</button><button class="sbtn" data-act="vshow">${shown?'Fela':'Sýna'}</button></div>`:''}
    ${u?`<div class="pwr"><span>Vefur</span><a href="${esc(u)}" target="_blank" rel="noopener">${esc(e.url)}</a></div>`:''}
    ${e.note?`<div class="pwnote">${esc(e.note)}</div>`:''}
    <div class="pwr"><button class="sbtn" data-act="vedit">Breyta</button><button class="sbtn danger" data-act="vdel">Eyða</button></div></div>`:''}</li>`}
@@ -617,7 +655,7 @@ function vRow(e){
   if(isPw(e))return `<li data-vid="${id}" class="pwedit"><div class="pwform">
    <label>Heiti<input class="vf" data-f="title" value="${esc(e.title)}"></label>
    <label>Notandanafn<input class="vf" data-f="user" value="${esc(e.user)}" autocomplete="off"></label>
-   <label>Lykilorð<input class="vf" data-f="pass" value="${esc(e.pass)}" autocomplete="off" spellcheck="false"></label>
+   <label>Lykilorð<input class="vf" data-f="pass" value="${esc(e.pass!==undefined?e.pass:passOf(e))}" autocomplete="off" spellcheck="false"></label>
    <label>Vefslóð<input class="vf" data-f="url" value="${esc(e.url)}" inputmode="url"></label>
    <label>Flokkur<input class="vf" data-f="group" value="${esc(e.group)}" list="vGroups"></label>
    <label>Athugasemd<textarea class="vf" data-f="note" rows="2">${esc(e.note)}</textarea></label>
@@ -649,6 +687,7 @@ function renderSheet(focus){
  if(st.sheet==='import'){sb.className='sheet';sb.innerHTML=importHTML();return}
  if(st.sheet==='login'){sb.className='sheet';sb.innerHTML=loginHTML();return}
  if(st.sheet==='kp'){sb.className='sheet';sb.innerHTML=kpHTML();return}
+ if(st.sheet==='ipw'){sb.className='sheet';sb.innerHTML=ipwHTML();return}
  if(st.sheet==='restore'){sb.className='sheet';sb.innerHTML=restoreHTML();return}
  if(st.sheet==='pkgOut'){sb.className='sheet';sb.innerHTML=pkgOutHTML();return}
  if(st.sheet==='pkgIn'){sb.className='sheet';sb.innerHTML=pkgInHTML();return}
@@ -664,7 +703,6 @@ function renderSheet(focus){
   <input id="edLabels" class="ed-labels" placeholder="Merki, aðskilin með kommu" value="${esc((n.labels||[]).join(', '))}" aria-label="Merki"></div>
  <div class="sh-foot"><div class="swatches">${COLORS.map(c=>`<button class="sw c-${c}" data-act="color" data-v="${c}" aria-label="${CNAME[c]}" title="${CNAME[c]}" aria-pressed="${(n.color||'none')===c}"></button>`).join('')}</div>
   <button class="sbtn" data-act="convert">${n.type==='list'?'Gera að texta':'Gera að lista'}</button>
-  <button class="sbtn" data-act="archive">${n.archived?'Úr safni':'Í safn'}</button>
   <button class="sbtn danger" data-act="del">Eyða</button>
   <button class="btn primary" data-act="close">Lokið</button></div>
  <p class="stamp">${n.updated?'Breytt '+fmt(n.updated):'Nýr miði'}</p>`;
@@ -736,7 +774,12 @@ document.addEventListener('click',async e=>{
  if(a==='zoomImg'){const v=$('#imgv');const f=v.classList.toggle('full');$('.imghint').textContent=f?'Ýttu aftur til að sjá alla myndina':'Ýttu á myndina til að sjá hana í fullri stærð';v.scrollTop=0;return}
  if(a==='closeImg'){const pv=st.prevSheet;st.prevSheet=null;if(pv&&notes[pv.open]){st.sheet='note';st.open=pv.open;renderSheet()}else{st.sheet=null;$('#ov').hidden=true}return}
  if(a==='impGo')return doImport();
- if(a==='vedit'){st.vEdit=b.closest('li').dataset.vid;renderMain();const i=$('.vedit');if(i)i.focus();return}
+ if(a==='lEdit'){st.lEdit=b.closest('li').dataset.lid;renderMain();const i=$('.ledit');if(i)i.focus();return}
+ if(a==='lSave')return lSave();
+ if(a==='lDel'){const id=b.closest('li').dataset.lid,old=notes[id]&&JSON.parse(JSON.stringify(notes[id]));if(!old)return;removeNote(id);renderMain();toast('Línu eytt',{label:'Afturkalla',fn:()=>{touch(old);renderMain()}});return}
+ if(a==='vedit'){const id=b.closest('li').dataset.vid;const go=()=>{st.vEdit=id;renderMain();const i=$('.vedit')||$('.vf');if(i)i.focus()};if(st.view==='keys')needInner(go);else go();return}
+ if(a==='kIlock'){dropInner(VS.keys);renderMain();return}
+ if(a==='kChg'){const v=b.dataset.v;if(v==='pw')needInner(()=>{st.kChg='pw';renderMain();const i=$('#vp1');if(i)i.focus()});else{st.kChg=v||null;renderMain();const i=$('#kp1');if(i)i.focus()}return}
  if(a==='vsave')return vSaveEdit();
  if(a==='kPin'){const E=S().entries;if(!E)return;const p=b.dataset.p;E.pins=E.pins||[];const i=E.pins.indexOf(p);i<0?E.pins.push(p):E.pins.splice(i,1);await saveVault();renderMain();toast(i<0?'Mappan er nú fest efst':'Mappan er ekki lengur fest');return}
  if(a==='kRen'){st.kRen=b.dataset.p;renderMain();const f=$('#kRen');if(f){const i=f.elements.nm;i.focus();i.select()}return}
@@ -746,9 +789,9 @@ document.addEventListener('click',async e=>{
  if(a==='vkind'){st.vKind=b.dataset.v;renderMain();const i=$('#vp1');if(i)i.focus();return}
  if(a==='vchg'){st.vChg=!st.vChg;if(st.vChg)st.vKind=S().k&&S().k.kind==='pin'?'pw':'pin';renderMain();return}
  if(a==='vcancel'){const e=S().entries.find(x=>x.id===st.vEdit);if(e&&isPw(e)&&!e.title&&!e.user&&!e.pass)S().entries.splice(S().entries.indexOf(e),1);st.vEdit=null;renderMain();return}
- if(a==='vnewpw'){const e={id:nid(),title:'',user:'',pass:'',url:'',note:'',group:''};S().entries.push(e);st.vEdit=e.id;renderMain();const f=$('.vf');if(f)f.focus();return}
- if(a==='vshow'){const id=b.closest('li').dataset.vid;S().show.has(id)?S().show.delete(id):S().show.add(id);renderMain();return}
- if(a==='vcopy'){const e=S().entries.find(x=>x.id===b.closest('li').dataset.vid);if(e)copy(e[b.dataset.f]||'');return}
+ if(a==='vnewpw'){needInner(()=>{const e={id:nid(),title:'',user:'',pass:'',url:'',note:'',group:''};S().entries.push(e);st.vEdit=e.id;renderMain();const f=$('.vf');if(f)f.focus()});return}
+ if(a==='vshow'){const id=b.closest('li').dataset.vid;if(S().show.has(id)){S().show.delete(id);renderMain();return}needInner(()=>{S().show.add(id);renderMain()});return}
+ if(a==='vcopy'){const e=S().entries.find(x=>x.id===b.closest('li').dataset.vid);if(!e)return;if(b.dataset.f!=='pass')return copy(e[b.dataset.f]||'');const now=!VS.keys.inner||VS.keys.ik;needInner(async()=>{if(!(await copy(passOf(e)))&&!now){S().show.add(e.id);renderMain();toast('Ýttu aftur á Afrita',null,4000)}});return}
  if(a==='pkgOut'||a==='pkgIn'){pkg=null;st.sheet=a;$('#ov').hidden=false;renderSheet();return}
  if(a==='pkgMake')return pkgMake();
  if(a==='pkgGen'){$('#pkPw').value=genPw();return}
@@ -760,7 +803,7 @@ document.addEventListener('click',async e=>{
  if(a==='cTogPaid'){st.cShowPaid=!st.cShowPaid;renderMain();return}
  if(a==='cDel'){const id=b.closest('li').dataset.cid,old=JSON.parse(JSON.stringify(notes[id]));removeNote(id);renderGrid();toast('Færslu eytt',{label:'Afturkalla',fn:()=>{notes[id]=old;touch(old);renderGrid()}});return}
  if(a==='rsGo')return rsApply();
- if(a==='kpOpen'){kp=null;st.sheet='kp';$('#ov').hidden=false;renderSheet();return}
+ if(a==='kpOpen'){needInner(()=>{kp=null;st.sheet='kp';$('#ov').hidden=false;renderSheet()});return}
  if(a==='kpGo')return kpApply();
  if(a==='pkDel'){try{await pkCol.doc(b.dataset.pid).delete();pkDocs=pkDocs.filter(x=>x.id!==b.dataset.pid);renderMain();toast('Pakka eytt')}catch(e){toast('Ekki tókst að eyða pakkanum')}return}
  if(a==='pkgSend')return pkgSend();
@@ -786,6 +829,7 @@ document.addEventListener('keydown',e=>{
  if(e.key==='Enter'&&e.target.classList.contains('card')){openNote(e.target.dataset.id);return}
  const n=curNote(),t=e.target;
  if(t.classList.contains('vf')&&t.tagName==='INPUT'&&e.key==='Enter'){e.preventDefault();vSaveEdit();return}
+ if(t.classList.contains('ledit')){if(e.key==='Enter'){e.preventDefault();lSave()}else if(e.key==='Escape'){st.lEdit=null;renderMain()}return}
  if(t.classList.contains('vedit')){if(e.key==='Enter'){e.preventDefault();vSaveEdit()}else if(e.key==='Escape'){st.vEdit=null;renderMain()}return}
  if(t.classList.contains('ib')&&e.key==='Enter'){e.preventDefault();t.blur();return}
  if(!n)return;
@@ -835,6 +879,22 @@ document.addEventListener('submit',async e=>{
  if(f.id==='kRen'){await renameFolder(f.dataset.p,f.elements.nm.value);return}
  if(f.id==='cAdd'){const v=cRead(f);if(!v.what)return;if(!v.date){toast('Dagsetning á að vera dd.mm.áá, t.d. 30.11.26');f.elements.date.focus();return}const n=blank('text');Object.assign(n,v,{credit:true,paid:false});touch(n);document.activeElement&&document.activeElement.blur();renderGrid();const w=$('#cAdd [name=what]');if(w)w.focus();toast(`Skráð: ${v.what}${v.amount?' · '+kr(v.amount):''}`);return}
  if(f.id==='cEdit'){const n=notes[f.dataset.cid],v=cRead(f);if(!v.date){toast('Dagsetning á að vera dd.mm.áá, t.d. 30.11.26');f.elements.date.focus();return}if(n){Object.assign(n,v);touch(n)}st.cEdit=null;document.activeElement&&document.activeElement.blur();renderGrid();return}
+ if(f.id==='iPw'){const V=VS.keys,er=$('#ipErr');if(!V.inner)return;er.textContent='Opna…';let key;try{key=await derive($('#ip').value,V.inner.salt);if(await decS(key,V.inner.check)!==ICHK)throw 0}catch(x){er.textContent='Rangt aðallykilorð.';$('#ip').select();return}
+  await setInner(V,key);const fn=st.ipwNext;st.ipwNext=null;st.sheet=null;$('#ov').hidden=true;if(st.view==='keys')renderMain();if(fn)fn();return}
+ if(f.id==='kCreate'||f.id==='kUp'||f.id==='kChg'){const V=VS.keys,er=$('#vErr'),mode=f.id==='kChg'?st.kChg:null;
+  const pinNeeded=f.id!=='kChg'||mode==='pin',pwNeeded=f.id==='kCreate'||mode==='pw';
+  const a1=pinNeeded?$('#kp1').value:'',a2=pinNeeded?$('#kp2').value:'',p1=pwNeeded?$('#vp1').value:'',p2=pwNeeded?$('#vp2').value:'';
+  if(pinNeeded&&!/^\d{6}$/.test(a1)){er.textContent='PIN þarf að vera nákvæmlega 6 tölur.';return}
+  if(pinNeeded&&a1!==a2){er.textContent='PIN-númerin stemma ekki.';return}
+  if(pwNeeded&&p1.length<12){er.textContent='Aðallykilorðið þarf að vera minnst 12 stafir.';return}
+  if(pwNeeded&&p1!==p2){er.textContent='Lykilorðin stemma ekki.';return}
+  er.textContent='Vista…';const ns=()=>b64(crypto.getRandomValues(new Uint8Array(16)));
+  if(f.id==='kCreate'){const is=ns(),ik=await derive(p1,is),os=ns();V.k={key:await derive(a1,os),salt:os,kind:'pin'};V.entries=[];V.entries.pins=[];V.inner={salt:is,check:await encS(ik,ICHK)};await setInner(V,ik);await saveVault(V);bumpLock();renderMain();renderTabs();return}
+  if(f.id==='kUp'){const ik=V.k.key;V.inner={salt:V.k.salt,check:await encS(ik,ICHK)};await setInner(V,ik);for(const e of V.entries){e.pw=e.pass?await encS(ik,e.pass):null;if(e.pass)V.plain.set(e.id,e.pass);delete e.pass}
+   const os=ns();V.k={key:await derive(a1,os),salt:os,kind:'pin'};await saveVault(V);renderMain();toast('Lyklar opnast nú með PIN-númerinu',null,5000);return}
+  if(mode==='pin'){const os=ns();V.k={key:await derive(a1,os),salt:os,kind:'pin'};await saveVault(V);st.kChg=null;renderMain();toast('Lyklar opnast nú með nýja PIN-númerinu',null,4000);return}
+  if(mode==='pw'){if(!V.ik){needInner(()=>{});return}const is=ns(),nk=await derive(p1,is);for(const e of V.entries){const pl=V.plain.get(e.id);e.pw=pl?await encS(nk,pl):null}V.inner={salt:is,check:await encS(nk,ICHK)};await setInner(V,nk);await saveVault(V);st.kChg=null;renderMain();toast('Nýja aðallykilorðið gildir nú',null,4000);return}
+  return}
  if(f.id==='vCreate'){
   const er=$('#vErr'),p1=checkKey(er);if(!p1)return;
   er.textContent='Bý til hólf…';const salt=b64(crypto.getRandomValues(new Uint8Array(16)));
@@ -851,8 +911,12 @@ document.addEventListener('submit',async e=>{
   er.textContent='Opna pakka…';if(await importPk(p,code))renderMain();else er.textContent='Kóðinn passar ekki.';return}
  if(f.id==='vUnlock'){
   const er=$('#vErr'),pw=$('#vp').value;er.textContent='Opna…';
-  try{const key=await derive(pw,S().blob.salt);S().entries=await decryptV(key,S().blob);S().k={key,salt:S().blob.salt,kind:S().blob.kind||'pw'};bumpLock();renderMain();renderTabs();if(st.sheet==='import')renderSheet()}
-  catch(x){const pin=S().id!=='keys'&&S().blob.kind==='pin';er.textContent=pin?'Rangt PIN-númer.':'Rangt lykilorð.';if(pin){$('#vp').value='';$('#vp').focus()}else $('#vp').select()}return}
+  try{const key=await derive(pw,S().blob.salt);S().entries=await decryptV(key,S().blob);S().inner=S().entries.inner||null;S().k={key,salt:S().blob.salt,kind:S().blob.kind||'pw'};bumpLock();renderMain();renderTabs();if(st.sheet==='import')renderSheet()}
+  catch(x){const pin=S().blob.kind==='pin';er.textContent=pin?'Rangt PIN-númer.':'Rangt lykilorð.';if(pin){$('#vp').value='';$('#vp').focus()}else $('#vp').select()}return}
+ if(f.id==='lAdd'){const t=$('#lNew').value.trim(),g=$('#lGroup').value.trim();if(!t)return;LS.set('vgroup',g);const n=blank('text');n.line=true;n.text=t;n.group=g;touch(n);renderMain();$('#lNew').focus();return}
+ if(f.id==='vMig'){const er=$('#vmErr'),V=VS.vault;er.textContent='Opna…';let E;try{E=await decryptV(await derive($('#vmp').value,V.blob.salt),V.blob)}catch(x){er.textContent='Rangt. Reyndu aftur.';$('#vmp').select();return}
+  const have=new Set(Object.values(notes).map(n=>n.importKey).filter(Boolean));let c=0;E.forEach(e=>{if(!e.text||have.has('vault:'+e.id))return;const n=blank('text');n.line=true;n.text=e.text;n.group=e.group||'';n.importKey='vault:'+e.id;touch(n);c++});
+  LS.set('vaultMigrated',true);renderGrid();toast(`${c} ${c===1?'lína flutt':'línur fluttar'} úr Hólfinu`,null,5000);return}
  if(f.id==='vAdd'){
   const t=$('#vNew').value.trim(),g=$('#vGroup').value.trim();if(!t)return;LS.set('vgroup',g);
   S().entries.push({id:nid(),text:t,group:g});await saveVault();renderMain();$('#vNew').focus();return}
@@ -868,7 +932,7 @@ async function fileInbox(id,how){
  flushTyping();const n=notes[id];if(!n)return;const t=(n.text||'').trim();
  if(how==='note'){n.inbox=false;touch(n);toast('Orðið að miða')}
  else if(how==='list'){const ls=t.split(/\n/).map(x=>x.trim()).filter(Boolean);n.inbox=false;n.type='list';if(ls.length>1||n.img||n.imgLocal){n.title='';n.items=ls.map(x=>({id:nid(),text:x,done:false}))}else{n.title=t;n.items=[]}n.text='';touch(n);openNote(n.id);$('#edAdd')&&$('#edAdd').focus()}
- else if(how==='vault'&&VS.vault.k){VS.vault.entries.push({id:nid(),text:t,group:'Úr Skyndi'});await saveVault(VS.vault);removeNote(id);toast('Fært í hólfið')}
+ else if(how==='line'){t.split(/\n/).map(x=>x.trim()).filter(Boolean).forEach(x=>{const l=blank('text');l.line=true;l.text=x;l.group='Úr Skyndi';touch(l)});removeNote(id);toast('Gert að línu í Tékk')}
  else if(how.startsWith('to:')&&(n.img||n.imgLocal)){const tg=notes[how.slice(3)];if(!tg)return;tg.items=tg.items||[];tg.items.push({id:nid(),text:t,done:false,att:n.id});n.inbox=false;n.att=tg.id;touch(n);touch(tg);toast(`Mynd færð á „${tg.title||'lista'}“`)}
  else if(how.startsWith('to:')){const tg=notes[how.slice(3)];if(!tg)return;tg.items=tg.items||[];t.split(/\n/).map(x=>x.trim()).filter(Boolean).forEach(x=>tg.items.push({id:nid(),text:x,done:false}));touch(tg);removeNote(id);toast(`Fært á „${tg.title||'lista'}“`)}
  renderGrid()}
@@ -994,8 +1058,10 @@ document.addEventListener('dragover',e=>{if(e.dataTransfer&&[...e.dataTransfer.t
 document.addEventListener('dragleave',e=>{if(!e.relatedTarget)document.body.classList.remove('drop')});
 document.addEventListener('drop',e=>{document.body.classList.remove('drop');const fs=[...((e.dataTransfer&&e.dataTransfer.files)||[])].filter(f=>/^image\//.test(f.type));if(fs.length){e.preventDefault();fs.forEach(addImage)}});
 async function initImg(){}
+function lSave(){const i=$('.ledit');if(!i){st.lEdit=null;return}const n=notes[i.closest('li').dataset.lid];if(n&&i.value.trim()&&i.value.trim()!==n.text){n.text=i.value.trim();touch(n)}st.lEdit=null;renderMain()}
 async function vSaveEdit(){
  const li=$('li.pwedit');
+ if(li&&st.view==='keys'&&VS.keys.inner&&!VS.keys.ik){needInner(()=>vSaveEdit());return}
  if(li){const e=S().entries.find(x=>x.id===li.dataset.vid);if(e){li.querySelectorAll('.vf').forEach(f=>{e[f.dataset.f]=f.value.trim()});
   if(!e.title&&!e.user&&!e.pass&&!e.url&&!e.note)S().entries.splice(S().entries.indexOf(e),1);await saveVault()}st.vEdit=null;renderMain();return}
  const i=$('.vedit');if(!i)return;const id=i.closest('li').dataset.vid,e=S().entries.find(x=>x.id===id);
@@ -1003,7 +1069,7 @@ async function vSaveEdit(){
 function newNote(type){const n=blank(type);notes[n.id]=n;openNote(n.id);$('#edTitle').focus()}
 let dl=null,rs=null,kp=null;
 const kpTop=e=>(e.group||'Án flokks').split(' / ')[0];
-const kpKey=e=>[e.title,e.user,e.pass].join('\u0001');
+const kpKey=e=>[e.title,e.user,e.pass!==undefined&&!e.pw?e.pass:passOf(e)].join('\u0001');
 async function kpParse(f){
  const er=$('#kpErr');
  try{const t=await f.text();let E=/^\s*</.test(t)?fromXML(t):fromCSV(t);

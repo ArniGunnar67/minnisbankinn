@@ -1,5 +1,5 @@
 // Minnisbankinn – service worker: appið opnast án nets
-const VERSION='mb-2026-12-01-3';
+const VERSION='mb-2026-12-02-1';
 const CORE=['./','./index.html','./manifest.webmanifest','./icon-192.png','./icon-512.png','./apple-touch-icon.png',
  'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js'];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(VERSION).then(c=>c.addAll(CORE)).then(()=>self.skipWaiting()))});
