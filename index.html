@@ -355,7 +355,7 @@ const VS={vault:{id:'vault',name:'Hólfið',blob:LS.get('vault',null),pending:LS
  keys:{id:'keys',name:'Lyklar',blob:LS.get('keys',null),pending:LS.get('keysPending',false),k:null,entries:null,ref:null,timer:null,show:new Set()}};
 const S=()=>VS[st.view==='keys'?'keys':'vault'];
 const PK_ON=false;
-const APP_VER='1.6',APP_DATE='2.12.2026';
+const APP_VER='1.6.1',APP_DATE='3.12.2026';
 document.getElementById('ver').textContent='v'+APP_VER;document.getElementById('verLine').textContent='Útgáfa '+APP_VER+' · '+APP_DATE;
 let col=null,vref=null,remoteOk=false,dbTried=false,timedOut=false;
 const st={view:LS.get('view','inbox'),q:'',label:LS.get('label',''),open:null,sheet:null,showDone:false,target:LS.get('target2','inbox'),vEdit:null,vKind:'pin',vChg:false,cEdit:null,cShowPaid:false,kOpen:new Set(),kItem:null};
@@ -476,7 +476,8 @@ function renderTabs(){
 function renderLabels(){
  if(st.view==='vault'||st.view==='keys'||st.view==='inbox'||st.view==='credit'||st.view==='settings'){$('#labels').innerHTML='';return}
  const L=[...new Set(Object.values(notes).filter(n=>!n.credit&&!n.att&&!n.line).flatMap(n=>n.labels||[]))].sort((a,b)=>a.localeCompare(b,'is'));
- $('#labels').innerHTML=L.length?[`<button data-act="label" data-v="" aria-pressed="${!st.label}">Allt</button>`,`<button data-act="label" data-v="__none__" aria-pressed="${st.label==='__none__'}">Ekkert</button>`,...L.map(l=>`<button data-act="label" data-v="${esc(l)}" aria-pressed="${st.label===l}">${esc(l)}</button>`)].join(''):''}
+ if(st.label&&st.label!=='__none__'&&!L.includes(st.label)){st.label='';LS.set('label','')}
+ $('#labels').innerHTML=[`<button data-act="label" data-v="" aria-pressed="${!st.label}">Allt</button>`,`<button data-act="label" data-v="__none__" aria-pressed="${st.label==='__none__'}">Ekkert</button>`,...L.map(l=>`<button data-act="label" data-v="${esc(l)}" aria-pressed="${st.label===l}">${esc(l)}</button>`)].join('')}
 function renderTargets(){
  const s=$('#qaTarget');if(document.activeElement===s)return;const keep=s.value;
  const lists=listNotes();
