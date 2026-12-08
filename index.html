@@ -296,6 +296,12 @@ h1{font-size:clamp(20px,2.4vw,26px)}
 .lines .vgroup li{flex-wrap:nowrap!important;min-height:40px;gap:4px}.lines .vt{flex:1 1 auto!important;flex-basis:auto!important;min-width:0}.lines .vgroup li .icon{width:32px;height:32px;min-width:32px}
 .lines .vadd input{height:38px;border-radius:10px;font-size:15px}.lines .vadd .btn{height:38px}
 @media(max-width:600px){.lines .vadd input,.lines .vadd .btn{height:34px}.lines .vgroup li .sbtn{height:28px;padding:0 8px;font-size:11.5px}}
+.ladd{grid-template-columns:minmax(0,1fr) auto!important}.ladd input:first-child{grid-column:auto!important}
+.delask{margin:0 14px 12px;padding:12px;border:1px solid var(--danger);border-radius:12px;background:light-dark(#fde2df80,#47231f80)}.delask p{margin:0 0 10px}
+.danger-btn{background:var(--danger);color:#fff}
+.trl{list-style:none;margin:8px 0 0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}.trl li{display:flex;gap:6px;align-items:center;padding:8px 8px 8px 12px;border-top:1px solid var(--line)}.trl li:first-child{border-top:0}.trl small{display:block;color:var(--muted);font-size:11.5px}
+.credit .cwhat{font-size:14px}.credit .cmain small{font-size:11.5px}.clist li{min-height:44px;padding:6px 6px 6px 12px}
+@media(max-width:600px){.cform{gap:6px;margin-bottom:12px}.cform input,.cform select{height:36px;font-size:14px!important;padding:0 8px;border-radius:8px}.cform .btn{height:36px}.credit .cwhat{font-size:13.5px}.camtv{font-size:13px}}
 </style>
 </head>
 <body>
@@ -326,6 +332,11 @@ h1{font-size:clamp(20px,2.4vw,26px)}
   <p>Vistar alla miða, Inneign, myndir og dulkóðað Hólf og Lykla í eina skrá. Gott að gera reglulega og geyma skrána á öruggum stað.</p>
   <div class="sbtns"><button class="btn ghost" id="backupBtn" type="button">Vista öryggisafrit</button><button class="btn ghost" id="restoreBtn" type="button">Lesa inn öryggisafrit</button></div>
  </div>
+ <div class="sbox"><h2>Slóð að kerfinu</h2>
+  <p><a href="https://arnigunnar67.github.io/minnisbankinn/" target="_blank" rel="noopener" style="color:var(--accent);overflow-wrap:anywhere">https://arnigunnar67.github.io/minnisbankinn/</a></p>
+  <div class="sbtns"><button class="btn ghost" type="button" data-act="copy" data-v="https://arnigunnar67.github.io/minnisbankinn/">Afrita slóð</button></div>
+ </div>
+ <div class="sbox" id="trashBox"></div>
  <div class="sbox"><h2>Um Minnisbankann</h2>
   <p id="verLine" style="margin-bottom:8px"></p><p>Allt vistast fyrst á tækinu og samstillist við reikninginn þinn þegar netið er til staðar. Gögnin eru aðeins sýnileg þér. Hólfið og Lyklar eru dulkóðuð á tækinu áður en þau fara á netið.</p>
  </div>
@@ -355,7 +366,7 @@ const VS={vault:{id:'vault',name:'Hólfið',blob:LS.get('vault',null),pending:LS
  keys:{id:'keys',name:'Lyklar',blob:LS.get('keys',null),pending:LS.get('keysPending',false),k:null,entries:null,ref:null,timer:null,show:new Set()}};
 const S=()=>VS[st.view==='keys'?'keys':'vault'];
 const PK_ON=false;
-const APP_VER='1.6.1',APP_DATE='3.12.2026';
+const APP_VER='1.7',APP_DATE='8.12.2026';
 document.getElementById('ver').textContent='v'+APP_VER;document.getElementById('verLine').textContent='Útgáfa '+APP_VER+' · '+APP_DATE;
 let col=null,vref=null,remoteOk=false,dbTried=false,timedOut=false;
 const st={view:LS.get('view','inbox'),q:'',label:LS.get('label',''),open:null,sheet:null,showDone:false,target:LS.get('target2','inbox'),vEdit:null,vKind:'pin',vChg:false,cEdit:null,cShowPaid:false,kOpen:new Set(),kItem:null};
@@ -459,7 +470,7 @@ function blank(type){const t=Date.now();return{id:nid(),title:'',type,text:'',it
 function visible(){
  const q=norm(st.q);
  if(st.label==='__none__')return [];
- return Object.values(notes).filter(n=>!n.inbox&&!n.credit&&!n.att&&!n.line)
+ return Object.values(notes).filter(n=>!n.inbox&&!n.credit&&!n.att&&!n.line&&!n.trashed)
   .filter(n=>!st.label||(n.labels||[]).includes(st.label))
   .filter(n=>!q||norm([n.title,n.text,...(n.items||[]).map(i=>i.text),...(n.labels||[])].join(' ')).includes(q))
   .sort((a,b)=>(b.pinned-a.pinned)||((b.updated||b.created)-(a.updated||a.created)))}
@@ -470,12 +481,12 @@ function cardHTML(n){
   :`<p class="txt">${esc((n.text||'').slice(0,500))}</p>`;
  return `<article class="card c-${esc(n.color||'none')}" data-act="open" data-id="${esc(n.id)}" tabindex="0">${n.pinned?`<span class="pin">${PIN}</span>`:''}${imgTag(n,'cimg')}${n.title?`<h3>${esc(n.title)}</h3>`:''}${body}${(n.labels||[]).length?`<div class="lbls">${n.labels.map(l=>`<span>${esc(l)}</span>`).join('')}</div>`:''}</article>`}
 function renderTabs(){
- const all=Object.values(notes).filter(n=>!n.credit&&!n.att&&!n.line),a=all.filter(n=>!n.inbox),ci=all.length-a.length,cc=Object.values(notes).filter(n=>n.credit&&!n.paid).length,cn=a.length;
+ const all=Object.values(notes).filter(n=>!n.credit&&!n.att&&!n.line&&!n.trashed),a=all.filter(n=>!n.inbox),ci=all.length-a.length,cc=Object.values(notes).filter(n=>n.credit&&!n.paid).length,cn=a.length;
  const T=[['inbox','Skyndi',ci],['notes','Tékk',cn],['keys','Lyklar',''],['credit','Inneign',cc],['settings','Stilla','']];
  $('#tabs').innerHTML=T.map(([v,l,c])=>`<button role="tab" data-act="tab" data-v="${v}" aria-selected="${st.view===v}">${l}${c!==''?`<small>${c}</small>`:''}</button>`).join('')}
 function renderLabels(){
  if(st.view==='vault'||st.view==='keys'||st.view==='inbox'||st.view==='credit'||st.view==='settings'){$('#labels').innerHTML='';return}
- const L=[...new Set(Object.values(notes).filter(n=>!n.credit&&!n.att&&!n.line).flatMap(n=>n.labels||[]))].sort((a,b)=>a.localeCompare(b,'is'));
+ const L=[...new Set(Object.values(notes).filter(n=>!n.credit&&!n.att&&!n.line&&!n.trashed).flatMap(n=>n.labels||[]))].sort((a,b)=>a.localeCompare(b,'is'));
  if(st.label&&st.label!=='__none__'&&!L.includes(st.label)){st.label='';LS.set('label','')}
  $('#labels').innerHTML=[`<button data-act="label" data-v="" aria-pressed="${!st.label}">Allt</button>`,`<button data-act="label" data-v="__none__" aria-pressed="${st.label==='__none__'}">Ekkert</button>`,...L.map(l=>`<button data-act="label" data-v="${esc(l)}" aria-pressed="${st.label===l}">${esc(l)}</button>`)].join('')}
 function renderTargets(){
@@ -484,7 +495,7 @@ function renderTargets(){
  if(st.target!=='inbox'&&!lists.some(n=>n.id===st.target))st.target='inbox';
  s.innerHTML=`<option value="inbox">→ Skyndi</option><option value="new">+ Nýr miði</option><option value="newlist">+ Nýr listi</option>`+(lists.length?`<optgroup label="Bæta á lista">${lists.map(n=>`<option value="${esc(n.id)}">→ ${esc(n.title||'Listi án titils')}</option>`).join('')}</optgroup>`:'');
 s.value=(keep==='new'||keep==='newlist')&&$('#qaText').value.trim()?keep:st.target}
-function listNotes(){return Object.values(notes).filter(n=>!n.inbox&&!n.credit&&!n.att&&!n.line&&n.type==='list').sort((a,b)=>(a.title||'').localeCompare(b.title||'','is'))}
+function listNotes(){return Object.values(notes).filter(n=>!n.inbox&&!n.credit&&!n.att&&!n.line&&!n.trashed&&n.type==='list').sort((a,b)=>(a.title||'').localeCompare(b.title||'','is'))}
 function inboxHTML(){
  const q=norm(st.q),I=Object.values(notes).filter(n=>n.inbox&&(!q||norm(n.text).includes(q))).sort((a,b)=>(b.created||0)-(a.created||0));
  const L=listNotes();
@@ -495,7 +506,7 @@ function inboxHTML(){
 function renderGrid(){renderTabs();renderLabels();renderTargets();if(st.view!=='vault'&&st.view!=='keys')renderMain()}
 function renderMain(){
  const m=$('#main');
- $('#setv').hidden=st.view!=='settings';m.hidden=st.view==='settings';if(st.view==='settings'){m.innerHTML='';return}
+ $('#setv').hidden=st.view!=='settings';m.hidden=st.view==='settings';if(st.view==='settings'){m.innerHTML='';$('#trashBox').innerHTML=trashHTML();return}
  if(st.view==='vault'||st.view==='keys'){m.innerHTML=vaultHTML();return}
  if(st.view==='credit'){const ae=document.activeElement;if(ae&&m.contains(ae)&&ae.closest('form'))return;m.innerHTML=creditHTML();return}
  if(st.view==='inbox'){const ae=document.activeElement;if((ae&&m.contains(ae)&&ae.classList.contains('ib')))return;m.innerHTML=inboxHTML();growAll(m);return}
@@ -504,19 +515,19 @@ function renderMain(){
   :'';m.innerHTML=(m.innerHTML||'')+linesHTML();return}
  m.innerHTML=(pin.length&&rest.length?`<h2 class="sec">Festir</h2>`:'')+(pin.length?`<div class="grid">${pin.map(cardHTML).join('')}</div>`:'')
   +(pin.length&&rest.length?`<h2 class="sec">Aðrir</h2>`:'')+(rest.length?`<div class="grid">${rest.map(cardHTML).join('')}</div>`:'')+linesHTML()}
+function trashHTML(){const T=Object.values(notes).filter(n=>n.trashed).sort((a,b)=>b.trashed-a.trashed);
+ return `<h2>Ruslið</h2>${T.length?`<p>Eyddir listar og miðar geymast hér í 30 daga.</p><ul class="trl">${T.map(n=>`<li data-tid="${esc(n.id)}"><span class="vt">${esc(n.title||'(án titils)')}<small>${n.type==='list'?(n.items||[]).length+' atriði · ':''}eytt ${esc(fmtDay(new Date(n.trashed).toISOString().slice(0,10)))}</small></span><button class="sbtn" data-act="trRestore">Sækja aftur</button><button class="sbtn danger" data-act="trKill">Eyða alveg</button></li>`).join('')}</ul>`:'<p>Ruslið er tómt.</p>'}`}
+function purgeTrash(){const lim=Date.now()-30*864e5;Object.values(notes).filter(n=>n.trashed&&n.trashed<lim).forEach(n=>{attCopies(n.items||[]).forEach(x=>removeNote(x.id));removeNote(n.id)})}
 function lineNotes(){return Object.values(notes).filter(n=>n.line)}
 function linesHTML(){
  const q=norm(st.q),all=lineNotes(),L=all.filter(n=>!q||norm([n.text,n.group].join(' ')).includes(q));
- const G={};L.forEach(n=>(G[n.group||'']=G[n.group||'']||[]).push(n));
- const keys=Object.keys(G).sort((a,b)=>a.localeCompare(b,'is',{numeric:true}));
- const groups=[...new Set(all.map(n=>n.group||'').filter(Boolean))];
+ const S2=L.slice().sort((a,b)=>(a.text||'').localeCompare(b.text||'','is',{numeric:true}));
  const migr=VS.vault.blob&&!LS.get('vaultMigrated',false)&&!all.some(n=>(n.importKey||'').startsWith('vault:'))?`<form class="vbox lmig" id="vMig"><h2>Flytja Hólfið hingað</h2><p>Línurnar úr Hólfinu færast hingað í Tékk og verða ekki lengur á bak við PIN. Sláðu inn ${VS.vault.blob.kind==='pin'?'PIN-númer':'lykilorð'} Hólfsins einu sinni til að flytja þær.</p><label>${VS.vault.blob.kind==='pin'?'PIN Hólfsins':'Lykilorð Hólfsins'}<input type="password" id="vmp" autocomplete="off" required ${VS.vault.blob.kind==='pin'?'inputmode="numeric" maxlength="6" pattern="[0-9]*"':''}></label><button class="btn primary">Flytja</button><p class="err" id="vmErr"></p></form>`:'';
  const row=n=>st.lEdit===n.id?`<li data-lid="${esc(n.id)}"><input class="vedit ledit" value="${esc(n.text)}" aria-label="Breyta línu"><button class="sbtn" data-act="lSave">Vista</button></li>`
   :`<li data-lid="${esc(n.id)}"><span class="vt vline" data-act="copy" data-v="${esc(n.text)}" title="Smelltu til að afrita línuna">${esc(n.text)}</span><button class="sbtn" data-act="copy" data-v="${esc(n.text)}">Afrita</button><button class="icon" data-act="lEdit" aria-label="Breyta" title="Breyta">✎</button><button class="icon x" data-act="lDel" aria-label="Eyða" title="Eyða">×</button></li>`;
  return `<div class="lines">${migr}<h2 class="sec">Línur</h2>
- <div class="vtools"><form class="vadd" id="lAdd"><input id="lNew" placeholder="Ný lína, t.d. Hliðkóði 1234" aria-label="Ný lína"><input id="lGroup" list="lGroups" placeholder="Flokkur" aria-label="Flokkur" value="${esc(LS.get('vgroup',''))}"><button class="btn primary">Bæta við</button></form></div>
- <datalist id="lGroups">${groups.map(g=>`<option value="${esc(g)}">`).join('')}</datalist>
- ${keys.length?keys.map(k=>`<section class="vgroup"><h3>${esc(k||'Án flokks')}</h3><ul>${G[k].sort((a,b)=>(a.text||'').localeCompare(b.text||'','is',{numeric:true})).map(row).join('')}</ul></section>`).join('')
+ <div class="vtools"><form class="vadd ladd" id="lAdd"><input id="lNew" placeholder="Ný lína, t.d. Hliðkóði 1234" aria-label="Ný lína"><button class="btn primary">Bæta við</button></form></div>
+ ${S2.length?`<section class="vgroup"><ul>${S2.map(row).join('')}</ul></section>`
   :`<p class="more" style="color:var(--muted)">${q?'Engin lína fannst.':'Engar línur ennþá.'}</p>`}</div>`}
 function vaultHTML(){
  const V=S(),K=V.id==='keys',nm=V.name;
@@ -543,7 +554,7 @@ function vaultHTML(){
  const G={};E.forEach(e=>(G[e.group||'']=G[e.group||'']||[]).push(e));
  const keys=Object.keys(G).sort((a,b)=>a.localeCompare(b,'is'));
  return `${PK_ON&&!K?pkBanner():''}${K?'':`<div class="vtools"><form class="vadd" id="vAdd"><input id="vNew" placeholder="Nýtt atriði, t.d. Hliðkóði 1234" aria-label="Nýtt atriði"><input id="vGroup" list="vGroups" placeholder="Flokkur" aria-label="Flokkur" value="${esc(LS.get('vgroup',''))}"><button class="btn primary">Bæta við</button></form></div>`}
- <div class="vtools">${K?`<button class="btn primary" type="button" data-act="vnewpw">+ Nýtt lykilorð</button><button class="sbtn" type="button" data-act="kpOpen">Lesa inn úr KeePass</button>`:''}${PK_ON&&!K?`<button class="sbtn" type="button" data-act="pkgIn">Lesa inn pakka</button><button class="sbtn" type="button" data-act="pkgOut">Útbúa pakka fyrir annan</button>`:''}<span class="grow" style="flex:1"></span>${K?`${V.ik?`<button class="sbtn" type="button" data-act="kIlock">Fela lykilorð</button>`:''}<button class="sbtn" type="button" data-act="kChg" data-v="pin">Breyta PIN</button><button class="sbtn" type="button" data-act="kChg" data-v="pw">Breyta aðallykilorði</button>`:`<button class="sbtn" type="button" data-act="vchg">Breyta lykli</button>`}<button class="btn ghost" type="button" data-act="lock">Læsa</button></div>
+ <div class="vtools">${K?`<button class="btn primary" type="button" data-act="vnewpw">+ Nýtt lykilorð</button>`:''}${PK_ON&&!K?`<button class="sbtn" type="button" data-act="pkgIn">Lesa inn pakka</button><button class="sbtn" type="button" data-act="pkgOut">Útbúa pakka fyrir annan</button>`:''}<span class="grow" style="flex:1"></span>${K?`${V.ik?`<button class="sbtn" type="button" data-act="kIlock">Fela lykilorð</button>`:''}<button class="sbtn" type="button" data-act="kChg" data-v="pin">Breyta PIN</button><button class="sbtn" type="button" data-act="kChg" data-v="pw">Breyta aðallykilorði</button>`:`<button class="sbtn" type="button" data-act="vchg">Breyta lykli</button>`}<button class="btn ghost" type="button" data-act="lock">Læsa</button></div>
  ${K&&st.kChg?`<form class="vbox" id="kChg" style="border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px"><h2 style="font-size:18px">${st.kChg==='pin'?'Nýtt PIN fyrir Lykla':'Nýtt aðallykilorð'}</h2>${st.kChg==='pin'?`<label>Nýtt PIN (6 tölur)<input type="password" id="kp1" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="off" required></label><label>Endurtaka<input type="password" id="kp2" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="off" required></label>`:`<label>Nýtt aðallykilorð (minnst 12 stafir)<input type="password" id="vp1" autocomplete="new-password" required></label><label>Endurtaka<input type="password" id="vp2" autocomplete="new-password" required></label>`}<span class="rowf" style="display:flex;gap:8px"><button class="btn primary">Vista</button><button class="sbtn" type="button" data-act="kChg" data-v="">Hætta við</button></span><p class="err" id="vErr"></p></form>`:''}
  ${st.vChg?`<form class="vbox" id="vChange" style="border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px"><h2 style="font-size:18px">${K?'Breyta aðallykilorði Lykla':'Breyta lykli að Hólfinu'}</h2>${keyFields(kk(),K?'Nýtt aðallykilorð':'Nýr lykill')}<span class="rowf" style="display:flex;gap:8px"><button class="btn primary">Vista</button><button class="sbtn" type="button" data-act="vchg">Hætta við</button></span><p class="err" id="vErr"></p></form>`:''}
  <datalist id="vGroups">${groups.filter(Boolean).map(g=>`<option value="${esc(g)}">`).join('')}</datalist>
@@ -581,13 +592,12 @@ function creditHTML(){
  const by={};all.filter(n=>!n.paid).forEach(n=>{const k=n.who||'Óskráð';by[k]=(by[k]||0)+(n.amount||0)});
  const who=[...new Set(all.map(n=>n.who).filter(Boolean))];
  const row=n=>st.cEdit===n.id?`<li class="cedit">${cForm(n,'cEdit')}</li>`:
-  `<li data-cid="${esc(n.id)}" class="${n.paid?'paid':''}"><input type="checkbox" class="cchk" data-act="cPaid" ${n.paid?'checked':''} aria-label="Greitt">
+  `<li data-cid="${esc(n.id)}">
    <div class="cmain" data-act="cEditOpen"><span class="cwhat">${esc(n.what||'(án lýsingar)')}</span><small>${[n.who,n.ctype==='lanad'?'Lánað':n.ctype==='skuld'?'Skuld':'Útlagt',fmtDay(n.date),n.paid&&n.paidAt?'greitt '+fmtDay(new Date(n.paidAt).toISOString().slice(0,10)):''].filter(Boolean).map(esc).join(' · ')}</small></div>
    <span class="camtv${n.amount<0?' neg':''}">${n.amount?kr(n.amount):''}</span><button class="icon x" data-act="cDel" aria-label="Eyða">×</button></li>`;
  return `<div class="credit">
   ${cForm(null,'cAdd')}<datalist id="cWho">${who.map(w=>`<option value="${esc(w)}">`).join('')}</datalist>
   ${open.length?`<ul class="clist">${open.map(row).join('')}</ul>`:`<div class="empty"><b>${q?'Ekkert fannst':'Ekkert útistandandi'}</b>${q?'':'Skráðu það sem þú leggur út eða lánar hér að ofan.'}</div>`}
-  ${paid.length?`<button class="done-tog" data-act="cTogPaid">${st.cShowPaid?'▾':'▸'} ${paid.length} greitt</button>${st.cShowPaid?`<ul class="clist">${paid.map(row).join('')}</ul>`:''}`:''}
  </div>`}
 function cRead(f){const g=n=>f.elements[n].value.trim();const amt=parseKr(g('amt'));
  const ct=g('ctype');let a=isNaN(amt)?0:amt;if(ct==='skuld')a=-Math.abs(a);
@@ -675,7 +685,7 @@ function vRow(e){
 function renderAll(){renderGrid();renderMain();renderStatus()}
 
 /* ---------- blaðið (ritill og innflutningur) ---------- */
-function openNote(id){st.open=id;st.sheet='note';st.showDone=false;$('#ov').hidden=false;renderSheet()}
+function openNote(id){st.open=id;st.sheet='note';st.delAsk=false;st.showDone=false;$('#ov').hidden=false;renderSheet()}
 function closeSheet(){
  if(st.sheet==='login'&&!uid)return;
  flushTyping();
@@ -705,8 +715,9 @@ function renderSheet(focus){
   <input id="edLabels" class="ed-labels" placeholder="Merki, aðskilin með kommu" value="${esc((n.labels||[]).join(', '))}" aria-label="Merki"></div>
  <div class="sh-foot"><div class="swatches">${COLORS.map(c=>`<button class="sw c-${c}" data-act="color" data-v="${c}" aria-label="${CNAME[c]}" title="${CNAME[c]}" aria-pressed="${(n.color||'none')===c}"></button>`).join('')}</div>
   <button class="sbtn" data-act="convert">${n.type==='list'?'Gera að texta':'Gera að lista'}</button>
-  <button class="sbtn danger" data-act="del">Eyða</button>
+  <button class="sbtn danger" data-act="delAsk">Eyða</button>
   <button class="btn primary" data-act="close">Lokið</button></div>
+ ${st.delAsk?`<div class="delask"><p>Eyða ${n.type==='list'?'listanum':'miðanum'} <b>„${esc(n.title||'án titils')}“</b>${n.type==='list'?` með ${(n.items||[]).length} atriðum`:''}? Hann fer í ruslið og þú getur sótt hann aftur í Stilla næstu 30 daga.</p><div class="sbtns"><button class="btn danger-btn" data-act="del">Já, eyða</button><button class="sbtn" data-act="delNo">Hætta við</button></div></div>`:''}
  <p class="stamp">${n.updated?'Breytt '+fmt(n.updated):'Nýr miði'}</p>`;
  const ta=$('#edText');if(ta)autosize(ta);growAll(sb);
  if(focus){const el=typeof focus==='string'?sb.querySelector(focus):null;if(el){el.focus();if(el.setSelectionRange)el.setSelectionRange(el.value.length,el.value.length)}}}
@@ -765,7 +776,7 @@ document.addEventListener('click',async e=>{
  if(!b){if(e.target.id==='ov')closeSheet();return}
  const a=b.dataset.act,n=curNote();
  if(a==='open')return openNote(b.dataset.id);
- if(a==='tab'){st.view=b.dataset.v;st.vEdit=null;st.vChg=false;LS.set('view',st.view);renderGrid();renderMain();return}
+ if(a==='tab'){st.view=b.dataset.v;st.vEdit=null;st.vChg=false;st.q='';$('#search').value='';st.delAsk=false;LS.set('view',st.view);renderGrid();renderMain();return}
  if(a==='ibDel'){const id=b.closest('li').dataset.id,old=JSON.parse(JSON.stringify(notes[id]));removeNote(id);renderGrid();
   toast('Atriði eytt',{label:'Afturkalla',fn:()=>{notes[id]=old;touch(old);renderGrid()}});return}
  if(a==='label'){st.label=b.dataset.v;LS.set('label',st.label);renderGrid();return}
@@ -776,6 +787,8 @@ document.addEventListener('click',async e=>{
  if(a==='zoomImg'){const v=$('#imgv');const f=v.classList.toggle('full');$('.imghint').textContent=f?'Ýttu aftur til að sjá alla myndina':'Ýttu á myndina til að sjá hana í fullri stærð';v.scrollTop=0;return}
  if(a==='closeImg'){const pv=st.prevSheet;st.prevSheet=null;if(pv&&notes[pv.open]){st.sheet='note';st.open=pv.open;renderSheet()}else{st.sheet=null;$('#ov').hidden=true}return}
  if(a==='impGo')return doImport();
+ if(a==='trRestore'){const n=notes[b.closest('li').dataset.tid];if(n){delete n.trashed;touch(n);renderGrid();renderMain();toast(`„${n.title||'Miði'}“ er kominn aftur í Tékk`)}return}
+ if(a==='trKill'){const n=notes[b.closest('li').dataset.tid];if(!n)return;if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='Ýttu aftur til að eyða';return}attCopies(n.items||[]).forEach(x=>removeNote(x.id));removeNote(n.id);renderGrid();renderMain();toast('Eytt varanlega');return}
  if(a==='lEdit'){st.lEdit=b.closest('li').dataset.lid;renderMain();const i=$('.ledit');if(i)i.focus();return}
  if(a==='lSave')return lSave();
  if(a==='lDel'){const id=b.closest('li').dataset.lid,old=notes[id]&&JSON.parse(JSON.stringify(notes[id]));if(!old)return;removeNote(id);renderMain();toast('Línu eytt',{label:'Afturkalla',fn:()=>{touch(old);renderMain()}});return}
@@ -823,7 +836,10 @@ document.addEventListener('click',async e=>{
   else{n.items=n.text.split(/\r?\n/).map(s=>s.trim()).filter(Boolean).map(s=>({id:nid(),done:s.startsWith('✓ '),text:s.replace(/^✓ /,'')}));n.text='';n.type='list'}
   touch(n);renderSheet()}
  else if(a==='archive'){n.archived=!n.archived;touch(n);const t=n.archived?'Sett í safn':'Tekið úr safni';closeSheet();toast(t)}
- else if(a==='del'){const copyN=JSON.parse(JSON.stringify(n)),atts=attCopies(n.items||[]);st.sheet=null;atts.forEach(x=>removeNote(x.id));removeNote(n.id);closeSheet();
+ else if(a==='delAsk'){st.delAsk=true;renderSheet();const d=$('.delask');if(d)d.scrollIntoView({block:'nearest'})}
+ else if(a==='delNo'){st.delAsk=false;renderSheet()}
+ else if(a==='del'){st.delAsk=false;st.sheet=null;n.trashed=Date.now();touch(n);closeSheet();renderGrid();toast('Fært í ruslið',{label:'Afturkalla',fn:()=>{delete n.trashed;touch(n);renderGrid()}},6000)}
+ else if(a==='delHard'){const copyN=JSON.parse(JSON.stringify(n)),atts=attCopies(n.items||[]);st.sheet=null;atts.forEach(x=>removeNote(x.id));removeNote(n.id);closeSheet();
   toast('Miða eytt',{label:'Afturkalla',fn:()=>{atts.forEach(x=>touch(x));touch(copyN);renderGrid()}})}
 });
 document.addEventListener('keydown',e=>{
@@ -915,7 +931,7 @@ document.addEventListener('submit',async e=>{
   const er=$('#vErr'),pw=$('#vp').value;er.textContent='Opna…';
   try{const key=await derive(pw,S().blob.salt);S().entries=await decryptV(key,S().blob);S().inner=S().entries.inner||null;S().k={key,salt:S().blob.salt,kind:S().blob.kind||'pw'};bumpLock();renderMain();renderTabs();if(st.sheet==='import')renderSheet()}
   catch(x){const pin=S().blob.kind==='pin';er.textContent=pin?'Rangt PIN-númer.':'Rangt lykilorð.';if(pin){$('#vp').value='';$('#vp').focus()}else $('#vp').select()}return}
- if(f.id==='lAdd'){const t=$('#lNew').value.trim(),g=$('#lGroup').value.trim();if(!t)return;LS.set('vgroup',g);const n=blank('text');n.line=true;n.text=t;n.group=g;touch(n);renderMain();$('#lNew').focus();return}
+ if(f.id==='lAdd'){const t=$('#lNew').value.trim();if(!t)return;const n=blank('text');n.line=true;n.text=t;n.group='';touch(n);renderMain();$('#lNew').focus();return}
  if(f.id==='vMig'){const er=$('#vmErr'),V=VS.vault;er.textContent='Opna…';let E;try{E=await decryptV(await derive($('#vmp').value,V.blob.salt),V.blob)}catch(x){er.textContent='Rangt. Reyndu aftur.';$('#vmp').select();return}
   const have=new Set(Object.values(notes).map(n=>n.importKey).filter(Boolean));let c=0;E.forEach(e=>{if(!e.text||have.has('vault:'+e.id))return;const n=blank('text');n.line=true;n.text=e.text;n.group=e.group||'';n.importKey='vault:'+e.id;touch(n);c++});
   LS.set('vaultMigrated',true);renderGrid();toast(`${c} ${c===1?'lína flutt':'línur fluttar'} úr Hólfinu`,null,5000);return}
@@ -1168,7 +1184,7 @@ async function pull(){
   applyRemote({docs:rows.map(r=>({id:r.id,data:()=>r.data})),metadata:{fromCache:false}});
   const{data:vd,error:ve}=await sb.from('vaults').select('id,blob');if(ve)throw ve;
   for(const V of Object.values(VS)){const r=vd.find(x=>x.id===V.id);await applyVault(V,{exists:!!r,data:()=>r?r.blob:undefined})}
-  uploadPending();
+  uploadPending();purgeTrash();
  }catch(e){console.warn('pull',e);timedOut=true}
  finally{pulling=false;renderStatus()}}
 function wipeLocal(){
