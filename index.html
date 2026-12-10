@@ -302,6 +302,7 @@ h1{font-size:clamp(20px,2.4vw,26px)}
 .trl{list-style:none;margin:8px 0 0;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden}.trl li{display:flex;gap:6px;align-items:center;padding:8px 8px 8px 12px;border-top:1px solid var(--line)}.trl li:first-child{border-top:0}.trl small{display:block;color:var(--muted);font-size:11.5px}
 .credit .cwhat{font-size:14px}.credit .cmain small{font-size:11.5px}.clist li{min-height:44px;padding:6px 6px 6px 12px}
 @media(max-width:600px){.cform{gap:6px;margin-bottom:12px}.cform input,.cform select{height:36px;font-size:14px!important;padding:0 8px;border-radius:8px}.cform .btn{height:36px}.credit .cwhat{font-size:13.5px}.camtv{font-size:13px}}
+.chips .newlist{background:var(--accent);color:var(--accentInk);border-color:var(--accent);font-weight:700;margin-right:6px}
 </style>
 </head>
 <body>
@@ -366,7 +367,7 @@ const VS={vault:{id:'vault',name:'Hólfið',blob:LS.get('vault',null),pending:LS
  keys:{id:'keys',name:'Lyklar',blob:LS.get('keys',null),pending:LS.get('keysPending',false),k:null,entries:null,ref:null,timer:null,show:new Set()}};
 const S=()=>VS[st.view==='keys'?'keys':'vault'];
 const PK_ON=false;
-const APP_VER='1.7',APP_DATE='8.12.2026';
+const APP_VER='1.8',APP_DATE='10.12.2026';
 document.getElementById('ver').textContent='v'+APP_VER;document.getElementById('verLine').textContent='Útgáfa '+APP_VER+' · '+APP_DATE;
 let col=null,vref=null,remoteOk=false,dbTried=false,timedOut=false;
 const st={view:LS.get('view','inbox'),q:'',label:LS.get('label',''),open:null,sheet:null,showDone:false,target:LS.get('target2','inbox'),vEdit:null,vKind:'pin',vChg:false,cEdit:null,cShowPaid:false,kOpen:new Set(),kItem:null};
@@ -488,7 +489,7 @@ function renderLabels(){
  if(st.view==='vault'||st.view==='keys'||st.view==='inbox'||st.view==='credit'||st.view==='settings'){$('#labels').innerHTML='';return}
  const L=[...new Set(Object.values(notes).filter(n=>!n.credit&&!n.att&&!n.line&&!n.trashed).flatMap(n=>n.labels||[]))].sort((a,b)=>a.localeCompare(b,'is'));
  if(st.label&&st.label!=='__none__'&&!L.includes(st.label)){st.label='';LS.set('label','')}
- $('#labels').innerHTML=[`<button data-act="label" data-v="" aria-pressed="${!st.label}">Allt</button>`,`<button data-act="label" data-v="__none__" aria-pressed="${st.label==='__none__'}">Ekkert</button>`,...L.map(l=>`<button data-act="label" data-v="${esc(l)}" aria-pressed="${st.label===l}">${esc(l)}</button>`)].join('')}
+ $('#labels').innerHTML=[`<button class="newlist" data-act="newList">+ Nýr tékklisti</button>`,`<button data-act="label" data-v="" aria-pressed="${!st.label}">Allt</button>`,`<button data-act="label" data-v="__none__" aria-pressed="${st.label==='__none__'}">Ekkert</button>`,...L.map(l=>`<button data-act="label" data-v="${esc(l)}" aria-pressed="${st.label===l}">${esc(l)}</button>`)].join('')}
 function renderTargets(){
  const s=$('#qaTarget');if(document.activeElement===s)return;const keep=s.value;
  const lists=listNotes();
@@ -532,9 +533,8 @@ function linesHTML(){
 function vaultHTML(){
  const V=S(),K=V.id==='keys',nm=V.name;
  if(!(window.crypto&&crypto.subtle))return `<div class="vbox"><h2>${nm}</h2><p>Þessi vafri leyfir ekki dulkóðun hér.</p></div>`;
- if(K&&!V.blob)return `<form class="vbox" id="kCreate"><h2>Búa til Lykla</h2><p>Hér geymir þú lykilorðin þín. <b>PIN</b> opnar Lykla og sýnir heiti og notendanöfn. <b>Aðallykilorðið</b> þarf til að sjá eða afrita sjálf lykilorðin. Ef þú gleymir aðallykilorðinu er ekki hægt að endurheimta lykilorðin.</p>
+ if(K&&!V.blob)return `<form class="vbox" id="kCreate"><h2>Búa til Lykla</h2><p>Hér geymir þú lykilorðin þín. Þau eru dulkóðuð á tækinu og opnast með 6 tölu PIN. Ef þú gleymir PIN-inu er ekki hægt að endurheimta lykilorðin.</p>
   <label>PIN (6 tölur)<input type="password" id="kp1" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="off" required></label><label>Endurtaka PIN<input type="password" id="kp2" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="off" required></label>
-  <label>Aðallykilorð (minnst 12 stafir)<input type="password" id="vp1" autocomplete="new-password" required></label><label>Endurtaka aðallykilorð<input type="password" id="vp2" autocomplete="new-password" required></label>
   <button class="btn primary">Búa til Lykla</button><p class="err" id="vErr"></p></form>`;
  if(!V.blob)return `<form class="vbox" id="vCreate"><h2>${K?'Búa til Lykla':'Búa til dulkóðað hólf'}</h2>
   <p>${K?'Hér geymir þú lykilorðin þín: heiti, notandanafn, lykilorð og vefslóð. Lyklar eru varðir með löngu aðallykilorði, ekki PIN, og dulkóðaðir á tækinu.':'Hér geymir þú PIN-númer, kóða, reikningsnúmer og annað viðkvæmt. Allt er dulkóðað á tækinu með PIN-númeri eða lykilorði sem fer aldrei af tækinu.'} <b>Ef þú gleymir ${K?'aðallykilorðinu':'því'} er ekki hægt að endurheimta innihaldið.</b></p>
@@ -546,7 +546,9 @@ function vaultHTML(){
  if(!V.k)return `<form class="vbox" id="vUnlock"><h2>${K?'Lyklar eru læstir':'Hólfið er læst'}</h2><p>Sláðu inn ${pinV?'PIN-númerið':'aðallykilorðið'}. ${K?'Lyklar læsast':'Hólfið læsist'} sjálfkrafa eftir 5 mínútur án notkunar.</p>
   <label>${pinV?'PIN':'Aðallykilorð'}<input type="password" id="vp" autocomplete="current-password" required ${pinV?'inputmode="numeric" maxlength="6" pattern="[0-9]*" class="pinin"':''}></label>
   <button class="btn primary">Opna</button><p class="err" id="vErr"></p></form>`;
- if(K&&!V.inner)return `<form class="vbox" id="kUp"><h2>Nú opnast Lyklar með PIN</h2><p>Veldu 6 tölu PIN sem opnar Lykla framvegis. Aðallykilorðið sem þú varst að slá inn verður áfram notað til að sjá og afrita lykilorðin.</p>
+ if(K&&V.inner)return `<form class="vbox" id="kDrop"><h2>Lyklar opnast nú bara með PIN</h2><p>Sláðu inn aðallykilorðið <b>einu sinni</b>. Eftir það þarftu ekki aðallykilorð til að sjá, afrita eða bæta við lykilorðum. PIN-ið verndar Lykla.</p>
+  <label>Aðallykilorð<input type="password" id="kdp" autocomplete="current-password" required></label><button class="btn primary">Halda áfram</button><p class="err" id="vErr"></p></form>`;
+ if(K&&!V.inner&&V.blob.kind!=='pin')return `<form class="vbox" id="kUp"><h2>Nú opnast Lyklar með PIN</h2><p>Veldu 6 tölu PIN sem opnar Lykla framvegis.</p>
   <label>PIN (6 tölur)<input type="password" id="kp1" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="off" required></label><label>Endurtaka PIN<input type="password" id="kp2" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="off" required></label>
   <button class="btn primary">Vista PIN</button><p class="err" id="vErr"></p></form>`;
  const q=norm(st.q),E=V.entries.filter(e=>!q||norm([e.text,e.group,e.title,e.user,e.url,e.note].join(' ')).includes(q));
@@ -554,7 +556,7 @@ function vaultHTML(){
  const G={};E.forEach(e=>(G[e.group||'']=G[e.group||'']||[]).push(e));
  const keys=Object.keys(G).sort((a,b)=>a.localeCompare(b,'is'));
  return `${PK_ON&&!K?pkBanner():''}${K?'':`<div class="vtools"><form class="vadd" id="vAdd"><input id="vNew" placeholder="Nýtt atriði, t.d. Hliðkóði 1234" aria-label="Nýtt atriði"><input id="vGroup" list="vGroups" placeholder="Flokkur" aria-label="Flokkur" value="${esc(LS.get('vgroup',''))}"><button class="btn primary">Bæta við</button></form></div>`}
- <div class="vtools">${K?`<button class="btn primary" type="button" data-act="vnewpw">+ Nýtt lykilorð</button>`:''}${PK_ON&&!K?`<button class="sbtn" type="button" data-act="pkgIn">Lesa inn pakka</button><button class="sbtn" type="button" data-act="pkgOut">Útbúa pakka fyrir annan</button>`:''}<span class="grow" style="flex:1"></span>${K?`${V.ik?`<button class="sbtn" type="button" data-act="kIlock">Fela lykilorð</button>`:''}<button class="sbtn" type="button" data-act="kChg" data-v="pin">Breyta PIN</button><button class="sbtn" type="button" data-act="kChg" data-v="pw">Breyta aðallykilorði</button>`:`<button class="sbtn" type="button" data-act="vchg">Breyta lykli</button>`}<button class="btn ghost" type="button" data-act="lock">Læsa</button></div>
+ <div class="vtools">${K?`<button class="btn primary" type="button" data-act="vnewpw">+ Nýtt lykilorð</button>`:''}${PK_ON&&!K?`<button class="sbtn" type="button" data-act="pkgIn">Lesa inn pakka</button><button class="sbtn" type="button" data-act="pkgOut">Útbúa pakka fyrir annan</button>`:''}<span class="grow" style="flex:1"></span>${K?`<button class="sbtn" type="button" data-act="kChg" data-v="pin">Breyta PIN</button>`:`<button class="sbtn" type="button" data-act="vchg">Breyta lykli</button>`}<button class="btn ghost" type="button" data-act="lock">Læsa</button></div>
  ${K&&st.kChg?`<form class="vbox" id="kChg" style="border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px"><h2 style="font-size:18px">${st.kChg==='pin'?'Nýtt PIN fyrir Lykla':'Nýtt aðallykilorð'}</h2>${st.kChg==='pin'?`<label>Nýtt PIN (6 tölur)<input type="password" id="kp1" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="off" required></label><label>Endurtaka<input type="password" id="kp2" inputmode="numeric" maxlength="6" pattern="[0-9]*" autocomplete="off" required></label>`:`<label>Nýtt aðallykilorð (minnst 12 stafir)<input type="password" id="vp1" autocomplete="new-password" required></label><label>Endurtaka<input type="password" id="vp2" autocomplete="new-password" required></label>`}<span class="rowf" style="display:flex;gap:8px"><button class="btn primary">Vista</button><button class="sbtn" type="button" data-act="kChg" data-v="">Hætta við</button></span><p class="err" id="vErr"></p></form>`:''}
  ${st.vChg?`<form class="vbox" id="vChange" style="border:1px solid var(--line);border-radius:14px;padding:16px;margin-bottom:16px"><h2 style="font-size:18px">${K?'Breyta aðallykilorði Lykla':'Breyta lykli að Hólfinu'}</h2>${keyFields(kk(),K?'Nýtt aðallykilorð':'Nýr lykill')}<span class="rowf" style="display:flex;gap:8px"><button class="btn primary">Vista</button><button class="sbtn" type="button" data-act="vchg">Hætta við</button></span><p class="err" id="vErr"></p></form>`:''}
  <datalist id="vGroups">${groups.filter(Boolean).map(g=>`<option value="${esc(g)}">`).join('')}</datalist>
@@ -779,6 +781,7 @@ document.addEventListener('click',async e=>{
  if(a==='tab'){st.view=b.dataset.v;st.vEdit=null;st.vChg=false;st.q='';$('#search').value='';st.delAsk=false;LS.set('view',st.view);renderGrid();renderMain();return}
  if(a==='ibDel'){const id=b.closest('li').dataset.id,old=JSON.parse(JSON.stringify(notes[id]));removeNote(id);renderGrid();
   toast('Atriði eytt',{label:'Afturkalla',fn:()=>{notes[id]=old;touch(old);renderGrid()}});return}
+ if(a==='newList'){if(st.label==='__none__'){st.label='';LS.set('label','');renderGrid()}newNote('list');return}
  if(a==='label'){st.label=b.dataset.v;LS.set('label',st.label);renderGrid();return}
  if(a==='copy')return copy(b.dataset.v);
  if(a==='lock')return lockVault();
@@ -899,16 +902,18 @@ document.addEventListener('submit',async e=>{
  if(f.id==='cEdit'){const n=notes[f.dataset.cid],v=cRead(f);if(!v.date){toast('Dagsetning á að vera dd.mm.áá, t.d. 30.11.26');f.elements.date.focus();return}if(n){Object.assign(n,v);touch(n)}st.cEdit=null;document.activeElement&&document.activeElement.blur();renderGrid();return}
  if(f.id==='iPw'){const V=VS.keys,er=$('#ipErr');if(!V.inner)return;er.textContent='Opna…';let key;try{key=await derive($('#ip').value,V.inner.salt);if(await decS(key,V.inner.check)!==ICHK)throw 0}catch(x){er.textContent='Rangt aðallykilorð.';$('#ip').select();return}
   await setInner(V,key);const fn=st.ipwNext;st.ipwNext=null;st.sheet=null;$('#ov').hidden=true;if(st.view==='keys')renderMain();if(fn)fn();return}
+ if(f.id==='kDrop'){const V=VS.keys,er=$('#vErr');if(!V.inner)return;er.textContent='Opna…';let key;try{key=await derive($('#kdp').value,V.inner.salt);if(await decS(key,V.inner.check)!==ICHK)throw 0}catch(x){er.textContent='Rangt aðallykilorð.';$('#kdp').select();return}
+  for(const e of V.entries){let pl='';if(e.pw)try{pl=await decS(key,e.pw)}catch(x){}e.pass=pl;delete e.pw}dropInner(V);V.inner=null;await saveVault(V);renderMain();toast('Lyklar opnast nú bara með PIN',null,5000);return}
  if(f.id==='kCreate'||f.id==='kUp'||f.id==='kChg'){const V=VS.keys,er=$('#vErr'),mode=f.id==='kChg'?st.kChg:null;
-  const pinNeeded=f.id!=='kChg'||mode==='pin',pwNeeded=f.id==='kCreate'||mode==='pw';
+  const pinNeeded=f.id!=='kChg'||mode==='pin',pwNeeded=mode==='pw';
   const a1=pinNeeded?$('#kp1').value:'',a2=pinNeeded?$('#kp2').value:'',p1=pwNeeded?$('#vp1').value:'',p2=pwNeeded?$('#vp2').value:'';
   if(pinNeeded&&!/^\d{6}$/.test(a1)){er.textContent='PIN þarf að vera nákvæmlega 6 tölur.';return}
   if(pinNeeded&&a1!==a2){er.textContent='PIN-númerin stemma ekki.';return}
   if(pwNeeded&&p1.length<12){er.textContent='Aðallykilorðið þarf að vera minnst 12 stafir.';return}
   if(pwNeeded&&p1!==p2){er.textContent='Lykilorðin stemma ekki.';return}
   er.textContent='Vista…';const ns=()=>b64(crypto.getRandomValues(new Uint8Array(16)));
-  if(f.id==='kCreate'){const is=ns(),ik=await derive(p1,is),os=ns();V.k={key:await derive(a1,os),salt:os,kind:'pin'};V.entries=[];V.entries.pins=[];V.inner={salt:is,check:await encS(ik,ICHK)};await setInner(V,ik);await saveVault(V);bumpLock();renderMain();renderTabs();return}
-  if(f.id==='kUp'){const ik=V.k.key;V.inner={salt:V.k.salt,check:await encS(ik,ICHK)};await setInner(V,ik);for(const e of V.entries){e.pw=e.pass?await encS(ik,e.pass):null;if(e.pass)V.plain.set(e.id,e.pass);delete e.pass}
+  if(f.id==='kCreate'){const os=ns();V.k={key:await derive(a1,os),salt:os,kind:'pin'};V.entries=[];V.entries.pins=[];V.inner=null;await saveVault(V);bumpLock();renderMain();renderTabs();return}
+  if(f.id==='kUp'){
    const os=ns();V.k={key:await derive(a1,os),salt:os,kind:'pin'};await saveVault(V);renderMain();toast('Lyklar opnast nú með PIN-númerinu',null,5000);return}
   if(mode==='pin'){const os=ns();V.k={key:await derive(a1,os),salt:os,kind:'pin'};await saveVault(V);st.kChg=null;renderMain();toast('Lyklar opnast nú með nýja PIN-númerinu',null,4000);return}
   if(mode==='pw'){if(!V.ik){needInner(()=>{});return}const is=ns(),nk=await derive(p1,is);for(const e of V.entries){const pl=V.plain.get(e.id);e.pw=pl?await encS(nk,pl):null}V.inner={salt:is,check:await encS(nk,ICHK)};await setInner(V,nk);await saveVault(V);st.kChg=null;renderMain();toast('Nýja aðallykilorðið gildir nú',null,4000);return}
