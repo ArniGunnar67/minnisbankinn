@@ -367,7 +367,7 @@ const VS={vault:{id:'vault',name:'Hólfið',blob:LS.get('vault',null),pending:LS
  keys:{id:'keys',name:'Lyklar',blob:LS.get('keys',null),pending:LS.get('keysPending',false),k:null,entries:null,ref:null,timer:null,show:new Set()}};
 const S=()=>VS[st.view==='keys'?'keys':'vault'];
 const PK_ON=false;
-const APP_VER='1.8',APP_DATE='10.12.2026';
+const APP_VER='1.8.1',APP_DATE='15.12.2026';
 document.getElementById('ver').textContent='v'+APP_VER;document.getElementById('verLine').textContent='Útgáfa '+APP_VER+' · '+APP_DATE;
 let col=null,vref=null,remoteOk=false,dbTried=false,timedOut=false;
 const st={view:LS.get('view','inbox'),q:'',label:LS.get('label',''),open:null,sheet:null,showDone:false,target:LS.get('target2','inbox'),vEdit:null,vKind:'pin',vChg:false,cEdit:null,cShowPaid:false,kOpen:new Set(),kItem:null};
@@ -778,7 +778,7 @@ document.addEventListener('click',async e=>{
  if(!b){if(e.target.id==='ov')closeSheet();return}
  const a=b.dataset.act,n=curNote();
  if(a==='open')return openNote(b.dataset.id);
- if(a==='tab'){st.view=b.dataset.v;st.vEdit=null;st.vChg=false;st.q='';$('#search').value='';st.delAsk=false;LS.set('view',st.view);renderGrid();renderMain();return}
+ if(a==='tab'){st.view=b.dataset.v;st.vEdit=null;st.vChg=false;st.q='';$('#search').value='';st.delAsk=false;LS.set('view',st.view);renderGrid();renderMain();if(st.view==='keys'){const i=$('#vp')||$('#kp1')||$('#kdp');if(i)i.focus()}return}
  if(a==='ibDel'){const id=b.closest('li').dataset.id,old=JSON.parse(JSON.stringify(notes[id]));removeNote(id);renderGrid();
   toast('Atriði eytt',{label:'Afturkalla',fn:()=>{notes[id]=old;touch(old);renderGrid()}});return}
  if(a==='newList'){if(st.label==='__none__'){st.label='';LS.set('label','');renderGrid()}newNote('list');return}
