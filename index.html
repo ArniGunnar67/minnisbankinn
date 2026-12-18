@@ -61,14 +61,15 @@ h1{font-size:clamp(26px,4vw,38px);line-height:1.05;margin:0;font-weight:800;lett
 .ibl .ib:focus{outline:none}
 .ibl small{display:block;color:var(--muted);font-size:11px}
 .thumb{display:block;padding:0;border:0;background:none;cursor:zoom-in;margin:4px 0 6px;max-width:100%}
-.thumb img{display:block;max-height:180px;max-width:100%;border-radius:10px;border:1px solid var(--line)}
+.thumb img{display:block;max-width:100%;height:auto;border-radius:10px;border:1px solid var(--line)}
 .thumb.ph{cursor:default;font-size:11px;color:var(--muted);padding:18px 14px;border:1px dashed var(--line);border-radius:10px}
 .cimg{display:block;width:100%;max-height:240px;object-fit:cover;object-position:top;border-radius:9px;margin-bottom:8px}
 .edimg{display:block;max-width:100%;border-radius:10px;margin:6px 0 10px;border:1px solid var(--line);cursor:zoom-in}
 .ocr{font-size:12px;padding:4px 0;min-height:32px}
 .imgview{padding:10px;overflow:auto;flex:1;display:flex;align-items:center;justify-content:center;min-height:0}
 .imgview img{display:block;max-width:100%;max-height:calc(100vh - 140px);max-height:calc(100dvh - 140px);width:auto;height:auto;object-fit:contain;border-radius:8px;cursor:zoom-in}
-.imgview.full{align-items:flex-start}.imgview.full img{max-height:none;cursor:zoom-out}
+.imgview.full{align-items:flex-start;justify-content:flex-start}.imgview.full img{max-height:none;max-width:none;margin:0 auto;cursor:zoom-out}
+.sheet.wide{width:min(1400px,100%)}
 .imghint{margin:0;padding:0 14px 12px;font-size:11px;color:var(--muted);text-align:center}
 @media(hover:none){.tip{display:none}}
 .drop{outline:4px dashed var(--accent);outline-offset:-10px}
@@ -367,7 +368,7 @@ const VS={vault:{id:'vault',name:'Hólfið',blob:LS.get('vault',null),pending:LS
  keys:{id:'keys',name:'Lyklar',blob:LS.get('keys',null),pending:LS.get('keysPending',false),k:null,entries:null,ref:null,timer:null,show:new Set()}};
 const S=()=>VS[st.view==='keys'?'keys':'vault'];
 const PK_ON=false;
-const APP_VER='1.8.1',APP_DATE='15.12.2026';
+const APP_VER='1.8.2',APP_DATE='18.12.2026';
 document.getElementById('ver').textContent='v'+APP_VER;document.getElementById('verLine').textContent='Útgáfa '+APP_VER+' · '+APP_DATE;
 let col=null,vref=null,remoteOk=false,dbTried=false,timedOut=false;
 const st={view:LS.get('view','inbox'),q:'',label:LS.get('label',''),open:null,sheet:null,showDone:false,target:LS.get('target2','inbox'),vEdit:null,vKind:'pin',vChg:false,cEdit:null,cShowPaid:false,kOpen:new Set(),kItem:null};
@@ -696,7 +697,9 @@ function closeSheet(){
  st.sheet=null;st.open=null;pkg=null;$('#ov').hidden=true;renderGrid()}
 function attThumb(i,cls){const a=i.att&&notes[i.att];if(!a)return '';const s=imgSrc(a);return s?`<button class="${cls}" data-act="viewImg" data-id="${esc(a.id)}" aria-label="Skoða mynd"><img src="${esc(s)}" alt="Skjámynd"></button>`:`<span class="${cls} ph" title="Myndin er að berast"></span>`}
 function itemRow(i){return `<li data-iid="${esc(i.id)}"><input type="checkbox" ${i.done?'checked':''} data-act="check" aria-label="Klárað">${attThumb(i,'ithumb')}<textarea class="it" rows="1" aria-label="Atriði"${i.att?' placeholder="Athugasemd við myndina"':''}>${esc(i.text)}</textarea><button class="icon x" data-act="rmItem" aria-label="Eyða atriði">×</button></li>`}
-function renderSheet(focus){
+function syncZoom(){const m=document.querySelector('meta[name=viewport]');if(!m)return;const on=!$('#ov').hidden&&st.sheet==='img';const c='width=device-width,initial-scale=1,'+(on?'maximum-scale=6':'maximum-scale=1')+',viewport-fit=cover';if(m.content!==c)m.content=c}
+try{new MutationObserver(syncZoom).observe(document.getElementById('ov'),{attributes:true,attributeFilter:['hidden']})}catch(e){}
+function renderSheet(focus){syncZoom();
  const sb=$('#sb');
  if(st.sheet==='import'){sb.className='sheet';sb.innerHTML=importHTML();return}
  if(st.sheet==='login'){sb.className='sheet';sb.innerHTML=loginHTML();return}
@@ -705,7 +708,7 @@ function renderSheet(focus){
  if(st.sheet==='restore'){sb.className='sheet';sb.innerHTML=restoreHTML();return}
  if(st.sheet==='pkgOut'){sb.className='sheet';sb.innerHTML=pkgOutHTML();return}
  if(st.sheet==='pkgIn'){sb.className='sheet';sb.innerHTML=pkgInHTML();return}
- if(st.sheet==='img'){const n=notes[st.imgId];sb.className='sheet';sb.innerHTML=`<div class="sh-head"><b style="flex:1">Skjámynd</b><button class="icon x" data-act="closeImg" aria-label="Loka">×</button></div><div class="imgview" id="imgv">${n&&imgSrc(n)?`<img src="${esc(imgSrc(n))}" alt="Skjámynd" data-act="zoomImg">`:'Myndin fannst ekki.'}</div><p class="imghint">Ýttu á myndina til að sjá hana í fullri stærð</p>`;return}
+ if(st.sheet==='img'){const n=notes[st.imgId];sb.className='sheet wide';sb.innerHTML=`<div class="sh-head"><b style="flex:1">Skjámynd</b><button class="icon x" data-act="closeImg" aria-label="Loka">×</button></div><div class="imgview" id="imgv">${n&&imgSrc(n)?`<img src="${esc(imgSrc(n))}" alt="Skjámynd" data-act="zoomImg">`:'Myndin fannst ekki.'}</div><p class="imghint">Ýttu á myndina til að sjá hana í fullri stærð (í síma má líka klípa til að stækka)</p>`;return}
  const n=notes[st.open];if(!n)return closeSheet();
  const items=n.items||[],open=items.filter(i=>!i.done),done=items.filter(i=>i.done);
  sb.className='sheet c-'+(n.color||'none');
@@ -1049,10 +1052,17 @@ async function loadLocal(n){if(loadingLocal.has(n.id))return;loadingLocal.add(n.
  if(!b&&n.img&&n.img.includes('/')&&sb&&uid&&navigator.onLine){try{const r=await sb.storage.from(BUCKET).download(n.img);if(!r.error&&r.data){b=r.data;await IDB.put(n.id,b)}}catch(e){}}
  if(b){imgCache[n.id]=URL.createObjectURL(b);renderMain();if(st.sheet)renderSheet()}else setTimeout(()=>loadingLocal.delete(n.id),15000)}
 async function shrink(file){
- const bm=await createImageBitmap(file),M=2000,k=Math.min(1,M/Math.max(bm.width,bm.height));
+ // Myndin heldur upprunalegri stærð og gæðum (v1.8.2). Aðeins risastórar eða óvenjulegar skrár eru endurkóðaðar.
+ const ok=/^image\/(png|jpeg|webp|gif)$/.test(file.type||'');
+ const bm=await createImageBitmap(file),M=8000,big=Math.max(bm.width,bm.height)>M;
+ if(ok&&!big&&file.size<=15e6)return file;
+ const k=Math.min(1,M/Math.max(bm.width,bm.height));
  const c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);
- const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(bm,0,0,c.width,c.height);
- return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('toBlob')),'image/jpeg',0.86))}
+ const x=c.getContext('2d');x.drawImage(bm,0,0,c.width,c.height);
+ const png=await new Promise(res=>c.toBlob(res,'image/png'));
+ if(png&&png.size<=15e6)return png;
+ x.globalCompositeOperation='destination-over';x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
+ return await new Promise((res,rej)=>c.toBlob(b=>b?res(b):rej(new Error('toBlob')),'image/jpeg',0.95))}
 async function addImage(file){
  if(!file||!/^image\//.test(file.type||''))return;
  let blob;try{blob=await shrink(file)}catch(e){blob=file}
